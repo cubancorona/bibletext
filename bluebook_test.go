@@ -3,6 +3,7 @@ package bibletext
 import (
 	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 // Bluebook conformance suite for verse sharing.
@@ -411,11 +412,104 @@ func TestBluebookEndOmission(t *testing.T) {
 		{"complete sentence inside a closing quote gets nothing", "a charge against Him.”", "a charge against Him.”"},
 		{"already-marked text is not doubled", "I find no . . . .", "I find no . . . ."},
 		{"legacy three-dot text is not re-marked", "I find no . . .", "I find no . . ."},
+		{"unpunctuated Selah after question mark gets nothing", "How long will you love vanity and seek after falsehood? Selah", "How long will you love vanity and seek after falsehood? Selah"},
+		{"unpunctuated Selah after closing quote gets nothing", "Many say of me,\n“God will not deliver him.” Selah", "Many say of me,\n“God will not deliver him.” Selah"},
+		{"unpunctuated Higgaion Selah after period gets nothing", "the wicked are ensnared by the work of their hands. Higgaion Selah", "the wicked are ensnared by the work of their hands. Higgaion Selah"},
+		{"mid-sentence comma before Selah still marks omitted continuation", "May God be gracious to us and bless us,\nand cause His face to shine upon us, Selah", "May God be gracious to us and bless us,\nand cause His face to shine upon us, Selah . . . ."},
+		{"place-name Selah mid-sentence still marks omitted continuation", "Send the lambs for the ruler of the land from Selah", "Send the lambs for the ruler of the land from Selah . . . ."},
+		{"standalone parenthetical sentence ending in .) gets nothing", "(Now an omer is a tenth of an ephah.)", "(Now an omer is a tenth of an ephah.)"},
+		{"parenthetical sentence after completed sentence gets nothing", "‘How is it that You ask a drink from Me?’ (For Jews have no dealings with Samaritans.)", "‘How is it that You ask a drink from Me?’ (For Jews have no dealings with Samaritans.)"},
+		{"closing verse of multi-verse parenthetical ending in .) gets nothing", "the washing of cups, pitchers, bronze vessels, and couches.)", "the washing of cups, pitchers, bronze vessels, and couches.)"},
+		{"bracketed sentence ending in .] gets nothing", "[Deliver me from my fear.]", "[Deliver me from my fear.]"},
+		{"mid-sentence parenthetical question still marks omitted outer sentence", "Oh let me escape there (isn’t it a little one?)", "Oh let me escape there (isn’t it a little one?) . . . ."},
+		{"lowercase-opened parenthetical question clause still marks omitted outer sentence", "(for how could someone who doesn’t know how to rule his own house take care of God’s assembly?)", "(for how could someone who doesn’t know how to rule his own house take care of God’s assembly?) . . . ."},
+		{"host sentence with final period inside closing parenthesis gets nothing", "you circumcise a boy on the Sabbath (not that it is from Moses, but from the patriarchs.)", "you circumcise a boy on the Sabbath (not that it is from Moses, but from the patriarchs.)"},
+		{"unpunctuated parenthetical mid-sentence still marks omission", "(for an inheritance to possess)", "(for an inheritance to possess) . . . ."},
+		{"comma shielded by closing quote is dropped before ellipsis", "‘Please let me drink a little water from your jar,’", "‘Please let me drink a little water from your jar . . . .’"},
+		{"semicolon shielded by closing quote is dropped before ellipsis", "“You shall not take a wife of the daughters of Canaan;”", "“You shall not take a wife of the daughters of Canaan . . . .”"},
+		{"em-dash shielded by closing quote is dropped before ellipsis", "“lest he take of the tree of life, and eat, and live forever—”", "“lest he take of the tree of life, and eat, and live forever . . . .”"},
 	}
 	for _, c := range cases {
 		if got := addEndOmission(c.in, '.'); got != c.want {
 			t.Errorf("%s:\n got %q\nwant %q", c.name, got, c.want)
 		}
+	}
+}
+
+func TestShareQuoteUnpunctuatedSelahEndToEnd(t *testing.T) {
+	// BSB (CC0 public domain) Psalms 4:2–3 and 67:1–2: unpunctuated Selah at
+	// the end of a completed sentence takes no ellipsis, while a mid-sentence
+	// ", Selah" whose sentence continues in the next verse still takes the
+	// four-dot omission mark.
+	st4 := bbChapter("Psalms", 4, map[int]string{
+		2: "How long, O men, will my honor be maligned?\nHow long will you love vanity and seek after falsehood? Selah",
+		3: "Know that the LORD has set apart the godly for Himself;\nthe LORD hears when I call to Him.",
+	})
+	got4, cite4, ok := shareQuoteForPassage(st4, "Psalms", 4, 2, 2)
+	if !ok || cite4 != "Psalms 4:2" {
+		t.Fatalf("Psalms 4:2: ok=%v cite=%q", ok, cite4)
+	}
+	want4 := "“How long, O men, will my honor be maligned?\nHow long will you love vanity and seek after falsehood? Selah”"
+	if got4 != want4 {
+		t.Errorf("Psalms 4:2:\n got %q\nwant %q", got4, want4)
+	}
+	// Ragged-cut sweep across the entire two-verse Selah fixture.
+	corpus4, spans4 := chapterProse(st4)
+	for e := 1; e <= len(corpus4); e++ {
+		if e < len(corpus4) && !utf8.RuneStart(corpus4[e]) {
+			continue
+		}
+		assertCutInvariants(t, st4, corpus4, spans4, "Psalms 4 cut", corpus4[:e])
+	}
+
+	st67 := bbChapter("Psalms", 67, map[int]string{
+		1: "May God be gracious to us and bless us,\nand cause His face to shine upon us, Selah",
+		2: "that Your ways may be known on earth,\nYour salvation among all nations.",
+	})
+	got67, cite67, ok := shareQuoteForPassage(st67, "Psalms", 67, 1, 1)
+	if !ok || cite67 != "Psalms 67:1" {
+		t.Fatalf("Psalms 67:1: ok=%v cite=%q", ok, cite67)
+	}
+	want67 := "“May God be gracious to us and bless us,\nand cause His face to shine upon us, Selah . . . .”"
+	if got67 != want67 {
+		t.Errorf("Psalms 67:1:\n got %q\nwant %q", got67, want67)
+	}
+	corpus67, spans67 := chapterProse(st67)
+	for e := 1; e <= len(corpus67); e++ {
+		if e < len(corpus67) && !utf8.RuneStart(corpus67[e]) {
+			continue
+		}
+		assertCutInvariants(t, st67, corpus67, spans67, "Psalms 67 cut", corpus67[:e])
+	}
+
+	// Parenthetical sentences: John 4:9 (WEB/BSB) ends on ".)" with no omitted
+	// words, whereas Genesis 19:20's mid-sentence "(isn’t it a little one?),"
+	// omits the rest of the sentence when cut at ")".
+	stJn4 := bbChapter("John", 4, map[int]string{
+		9:  "The Samaritan woman therefore said to him, “How is it that you, being a Jew, ask for a drink from me, a Samaritan woman?” (For Jews have no dealings with Samaritans.)",
+		10: "Jesus answered her, “If you knew the gift of God, and who it is who says to you, ‘Give me a drink,’ you would have asked him, and he would have given you living water.”",
+	})
+	gotJn4, _, ok := shareQuoteForPassage(stJn4, "John", 4, 9, 9)
+	if !ok || strings.Contains(gotJn4, ". . .") {
+		t.Errorf("John 4:9 complete parenthetical sentence must not carry ellipsis: %q", gotJn4)
+	}
+	corpusJn4, spansJn4 := chapterProse(stJn4)
+	for e := 1; e <= len(corpusJn4); e++ {
+		if e < len(corpusJn4) && !utf8.RuneStart(corpusJn4[e]) {
+			continue
+		}
+		assertCutInvariants(t, stJn4, corpusJn4, spansJn4, "John 4 cut", corpusJn4[:e])
+	}
+
+	stGen19 := bbChapter("Genesis", 19, map[int]string{
+		20: "See now, this city is near to flee to, and it is a little one. Oh let me escape there (isn’t it a little one?), and my soul will live.",
+	})
+	corpusGen19, spansGen19 := chapterProse(stGen19)
+	for e := 1; e <= len(corpusGen19); e++ {
+		if e < len(corpusGen19) && !utf8.RuneStart(corpusGen19[e]) {
+			continue
+		}
+		assertCutInvariants(t, stGen19, corpusGen19, spansGen19, "Genesis 19 cut", corpusGen19[:e])
 	}
 }
 

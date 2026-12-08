@@ -169,3 +169,61 @@ func TestCrossRefSelectionExcerptLeavesEmptyAndUnavailableListsEmpty(t *testing.
 		}
 	}
 }
+
+func TestCrossRefSingleVerseSelectionNumbersExcerptAndTreasuryOrigin(t *testing.T) {
+	th := appThemeForTest(t)
+	setReadingTextSizeID("normal")
+	t.Cleanup(func() { setReadingTextSizeID("normal") })
+	refs := []crossRef{
+		{Book: "Exodus", Chapter: 1, Verse: 1, SourceVerse: 3},
+		{Book: "Exodus", Chapter: 1, Verse: 2, SourceVerse: 3},
+	}
+	for _, version := range []string{"web", "webc", "bsb"} {
+		t.Run(version, func(t *testing.T) {
+			st, all := selectionExcerptState(version, "Genesis")
+			selected := all[2:3] // Genesis 1:3 alone
+			list := buildCrossRefList(st, selected, refs, nil, lightPalette, func(crossRef) {})
+			requireUnletteredSelectionExcerpt(t, list, selected)
+			groups := crossRefSourceRows(list.Objects)
+			if list.TSKRows != 2 || !list.Sections.Treasury || len(groups) != 1 {
+				t.Fatalf("single-verse Treasury list: rows=%d groups=%d sections=%+v", list.TSKRows, len(groups), list.Sections)
+			}
+			if groups[0].id != "treasury:3" || groups[0].key == nil || groups[0].key.Text != "3" || !groups[0].open {
+				t.Fatalf("single-verse Treasury group = id=%q key=%v open=%v, want treasury:3 ('3', open)", groups[0].id, groups[0].key, groups[0].open)
+			}
+			if got := originListCardLabels(list.Objects); !slices.Equal(got, []string{"Exodus 1:1", "Exodus 1:2"}) {
+				t.Fatalf("single-verse Treasury destinations = %v", got)
+			}
+			// Verify rendered fit on the narrowest 320pt canvas.
+			w := test.NewWindow(widget.NewLabel("Synthetic reading page"))
+			t.Cleanup(w.Close)
+			w.Resize(fyne.NewSize(320, 568))
+			st.theme, st.window = th, w
+			withCrossRefIndex(t, "Gen.1.3\tExod.1.1\t9\nGen.1.3\tExod.1.2\t8\n")
+			oldRun, oldLoad := crossRefsRun, crossRefsLoad
+			crossRefsRun = func(fn func()) { fn() }
+			crossRefsLoad = func() error { return nil }
+			t.Cleanup(func() { crossRefsRun, crossRefsLoad = oldRun, oldLoad })
+			showCrossRefs(st, "", selSpan{lo: 3, hi: 3})
+			top, ok := w.Canvas().Overlays().Top().(*widget.PopUp)
+			if !ok {
+				t.Fatal("cross-reference modal did not open")
+			}
+			w.Canvas().Capture()
+			_, box, _ := panelListParts(top)
+			if box == nil {
+				t.Fatal("modal has no composed list")
+			}
+			requireUnletteredSelectionExcerpt(t, crossRefList{Objects: box.Objects, Passage: true}, selected)
+			if issues := crossRefListMisfits(box.Objects, box.Size().Width); len(issues) != 0 {
+				t.Fatal(strings.Join(issues, "; "))
+			}
+			if out := os.Getenv("BIBLETEXT_SELECTION_EXCERPT_RENDER_DIR"); out != "" {
+				if err := os.MkdirAll(out, 0o755); err != nil {
+					t.Fatal(err)
+				}
+				writeRenderPNG(t, filepath.Join(out, "selected-single-3-treasury-"+version+"-320.png"), w.Canvas().Capture())
+			}
+		})
+	}
+}

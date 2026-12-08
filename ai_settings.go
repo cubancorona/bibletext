@@ -977,7 +977,7 @@ func openAISettings(state *AppState) {
 			aiDisclosure.Show()
 		} else {
 			keyArea.Objects = []fyne.CanvasObject{caption(
-				"AI features are off — text selection keeps Share and Cross-references, " +
+				"AI features are off — text selection keeps Cross-references and Share, " +
 					"and Search keeps keyword search. Choose an assistant to bring them back.")}
 			keyArea.Refresh()
 			aiDisclosure.Hide()

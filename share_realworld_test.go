@@ -82,17 +82,16 @@ func rwCheckInvariants(t *testing.T, label, cleaned, quote string, quotedWords i
 		return
 	}
 
-	// I3 — terminal correctness. Strip closing quotation marks, then require
-	// terminal punctuation; if the four-dot mark is present it must be exactly
-	// the spaced form, and a bare three-dot ending must never appear.
+	// I3 — terminal correctness. Strip closing quotation marks (and any
+	// trailing unpunctuated liturgical rubric after a completed sentence),
+	// then require terminal punctuation; if the four-dot mark is present it
+	// must be exactly the spaced form, and a bare three-dot ending must never
+	// appear.
 	core := strings.TrimRight(quote, "”’\"'")
 	if core == "" {
 		return
 	}
-	last := []rune(core)[len([]rune(core))-1]
-	switch last {
-	case '.', '!', '?', '…':
-	default:
+	if !endsOnTerminal(quote) {
 		t.Errorf("%s: does not end on terminal punctuation: %q", label, quote)
 		return
 	}

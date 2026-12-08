@@ -175,7 +175,9 @@ var studyGateChecks = []studyGateCheck{
 			`MenuItem ai = menu.add(0, 200, 100, "Study with AI");`,
 			"ai.setVisible(studyOffered());",
 			`SubMenu sh = menu.addSubMenu(0, 201, 101, "Share");`,
-			`menu.add(0, 105, aiOn ? 102 : 100, "Cross-references");`,
+			`MenuItem xr = menu.add(0, 105, aiOn ? 102 : 100, "Cross-references");`,
+			"if (!aiOn) {",
+			"xr.setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);",
 		},
 	},
 	{
@@ -329,6 +331,9 @@ func TestEveryNativePaneOffersNoStudyVerbForASelectionWithoutScripture(t *testin
 		}},
 		{"Android opening the study popup unasked", "Android chosen", func(s string) string {
 			return strings.Replace(s, "if (!selectionHoldsScripture(text.getText(), s0, s1)) {", "if (false) {", 1)
+		}},
+		{"Android leaving Cross-references unpinned when AI is off", "Android toolbar", func(s string) string {
+			return strings.Replace(s, "xr.setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);", "", 1)
 		}},
 	} {
 		var c studyGateCheck

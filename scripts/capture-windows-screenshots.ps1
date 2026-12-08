@@ -50,7 +50,7 @@ function Get-ClientRect([IntPtr]$h) {
 
 function Save-Shot([string]$name, [IntPtr]$h) {
   $c = Get-ClientRect $h
-  $bmp = New-Object System.Drawing.Bitmap $c.W, $c.H
+  $bmp = New-Object System.Drawing.Bitmap($c.W, $c.H, [System.Drawing.Imaging.PixelFormat]::Format24bppRgb)
   $g = [System.Drawing.Graphics]::FromImage($bmp)
   $g.CopyFromScreen($c.X, $c.Y, 0, 0, (New-Object System.Drawing.Size($c.W, $c.H)))
   New-Item -ItemType Directory -Force $Out | Out-Null

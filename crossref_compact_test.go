@@ -31,12 +31,13 @@ func TestCrossRefCompactPreviewUsesScopedSizing(t *testing.T) {
 	if top == nil {
 		t.Fatal("cross-reference panel did not open")
 	}
-	var cards []*tapCard
+	_, listBox, _ := panelListParts(top)
+	if listBox == nil {
+		t.Fatal("cross-reference panel has no list")
+	}
+	cards := originListCards(listBox.Objects)
 	var sources *widget.RichText
 	walkTree(top, func(o fyne.CanvasObject) {
-		if card, ok := o.(*tapCard); ok {
-			cards = append(cards, card)
-		}
 		if text, ok := o.(*widget.RichText); ok && segmentText(text.Segments) == treasuryCredit {
 			sources = text
 		}

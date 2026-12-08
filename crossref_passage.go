@@ -79,7 +79,7 @@ type passageMark struct {
 // passageUnit is one stretch of the passage: a Psalm's title, a section
 // heading that carries a note, or a verse.
 type passageUnit struct {
-	Number  int        // the verse's number, set before it when the selection has several verses or a title stands before the verse; 0 for none
+	Number  int        // the verse's number, set before every verse unit; 0 for a title or heading
 	Runs    []verseRun // the unit's text as the page draws it
 	Heading bool       // a section heading: set in the bold cut and the text colour, as the page sets it
 	Marks   []passageMark
@@ -151,12 +151,13 @@ func publisherPassageUnits(state *AppState, book string, chapter int, selected [
 			units = append(units, passageUnit{Runs: []verseRun{{Text: h.DrawnText()}}, Heading: true, Marks: marks(onHeadings[:n])})
 			onHeadings = onHeadings[n:]
 		}
-		u := passageUnit{Runs: redLetterRuns(versionID, v, redLetterEnabled()), Marks: marks(onVerse)}
-		// A verse's number where the passage holds more than the one verse:
-		// several verses, or a title before the first, whose letters would
-		// otherwise read as that verse's.
-		if len(selected) > 1 || len(units) > 0 && !units[len(units)-1].Heading {
-			u.Number = v.Verse
+		// Every selected verse carries its verse number in the excerpt, even
+		// when a single verse is highlighted, matching the reading page and
+		// any verse-keyed cross-reference group below.
+		u := passageUnit{
+			Number: v.Verse,
+			Runs:   redLetterRuns(versionID, v, redLetterEnabled()),
+			Marks:  marks(onVerse),
 		}
 		units = append(units, u)
 	}

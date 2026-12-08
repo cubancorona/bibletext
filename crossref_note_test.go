@@ -350,12 +350,13 @@ func TestThePassageIsTheSelectedTextWithALetterBeforeEachNotesWord(t *testing.T)
 		t.Errorf("the passage's marks are drawn as %s", got)
 	}
 
-	// CONTROL: one verse and no title: no number, and the letters start at a.
+	// CONTROL: one verse and no title still carries its verse number, and
+	// the word-anchor letters start at a.
 	bd.Superscriptions = nil
 	one := sel[:1]
 	runs = passageRuns(publisherPassageUnits(st, "Psalms", 51, one, publisherCrossRefsFor(bd, "Psalms", 51, one)))
-	if got := joined(markedWords(runs)); got != "a>mercy|b>According|c>fixture's" {
-		t.Errorf("control: letters and their words: %s", got)
+	if got := joined(markedWords(runs)); got != "1>Have|a>mercy|b>According|c>fixture's" {
+		t.Errorf("control: verse number, letters and their words: %s", got)
 	}
 	// CONTROL: a selection with no publisher note retains its plain excerpt.
 	none := versesBetween(bd, "Psalms", 51, 2, 3)
@@ -374,9 +375,7 @@ func requirePlainCrossRefExcerpt(t *testing.T, passage *readingParagraph, select
 	var text, wantNumbers, numbers []string
 	for _, verse := range selected {
 		text = append(text, verse.Text)
-		if len(selected) > 1 {
-			wantNumbers = append(wantNumbers, fmt.Sprint(verse.Verse))
-		}
+		wantNumbers = append(wantNumbers, fmt.Sprint(verse.Verse))
 	}
 	if passagePlainText(passage.runs) != strings.Join(text, "\n") {
 		t.Fatal("the plain excerpt changed or omitted selected text, or repeated a heading")
@@ -421,7 +420,7 @@ func TestAHeadingsNoteStandsWithTheVerseItIsSetBefore(t *testing.T) {
 	if got := passagePlainText(runs); got != "Duties of the fixture's sons\n"+v21.Text {
 		t.Errorf("the passage is %q; want the heading and then the verse", got)
 	}
-	if got := joined(markedWords(runs)); got != "a>Duties|b>text" {
+	if got := joined(markedWords(runs)); got != "a>Duties|21>Synthetic|b>text" {
 		t.Errorf("letters and their words: %s", got)
 	}
 	for _, r := range runs {
@@ -437,7 +436,7 @@ func TestAHeadingsNoteStandsWithTheVerseItIsSetBefore(t *testing.T) {
 		t.Errorf("labels = %q, want NKJV REFERENCES", got)
 	}
 	// Drawn: the heading line uses the bold cut and the body text colour, and
-	// a single-verse selection keeps its verse unnumbered despite the heading.
+	// the verse carries its own number after the heading.
 	hp := passageIn(lst.Objects[:1])
 	hp.Resize(fyne.NewSize(300, 300))
 	hr := test.WidgetRenderer(hp).(*readingParagraphRenderer)

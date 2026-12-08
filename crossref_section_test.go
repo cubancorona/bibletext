@@ -134,10 +134,10 @@ func TestAnOpenedGroupsEdgeAndThePointersWashShowOnEveryGround(t *testing.T) {
 		}
 	})
 	// The first note's row, the two group rows, the first note's three
-	// cards, and the Treasury's one (the lone group's card is made when it
-	// first opens).
-	if len(taps) != 7 || len(p.groups) != 2 {
-		t.Fatalf("%d rows and cards take a tap in the panel (%d groups), want 7 and 2", len(taps), len(p.groups))
+	// cards, and the Treasury verse group's row and card (the lone group's
+	// card is made when it first opens).
+	if len(taps) != 8 || len(p.groups) != 2 {
+		t.Fatalf("%d rows and cards take a tap in the panel (%d groups), want 8 and 2", len(taps), len(p.groups))
 	}
 	for i, c := range taps {
 		if c.hoverBg != crossRefHover(p.pal) {
@@ -231,7 +231,7 @@ func within(a, b float32) bool { d := a - b; return d > -0.5 && d < 0.5 }
 func TestTheMeasuresOfANotesGroundAreTheOnesDecided(t *testing.T) {
 	st, _ := groupListState(t)
 	p := mountSectionPanel(t, st, 16, "John.3.16\tRom.5.8\t10\n")
-	if len(p.sections) != 3 || len(p.notes) != 1 || len(p.groups) != 2 {
+	if len(p.sections) != 4 || len(p.notes) != 1 || len(p.groups) != 2 {
 		t.Fatalf("%d grounds, %d note rows, %d group rows", len(p.sections), len(p.notes), len(p.groups))
 	}
 	// The figures every comparison in the panel's tests is written against.
@@ -321,8 +321,8 @@ func noteShapesState(t *testing.T) *AppState {
 // pieces.
 func TestEveryShapeOfNoteStandsBesideItsLetterOnItsGround(t *testing.T) {
 	p := mountSectionPanel(t, noteShapesState(t), 16, "John.3.16\tRom.5.8\t10\n")
-	if len(p.sections) != 5 || len(p.notes) != 0 || len(p.groups) != 1 {
-		t.Fatalf("%d grounds, %d note rows, %d group rows; want a ground for each of the five notes, no row over pieces, and the one lone group", len(p.sections), len(p.notes), len(p.groups))
+	if len(p.sections) != 6 || len(p.notes) != 0 || len(p.groups) != 1 {
+		t.Fatalf("%d grounds, %d note rows, %d group rows; want a ground for each of the five notes plus the Treasury verse group, no row over pieces, and the one lone group", len(p.sections), len(p.notes), len(p.groups))
 	}
 	drv := fyne.CurrentApp().Driver()
 	for i, want := range []struct {
@@ -523,7 +523,7 @@ func TestTheCardOfANoteKeyedToNoWordStandsInLineWithALetteredOnes(t *testing.T) 
 func TestANoteThatIsOneGroupIsDrawnAsAGroupRow(t *testing.T) {
 	st, _ := groupListState(t)
 	p := mountSectionPanel(t, st, 16, "John.3.16\tRom.5.8\t10\n")
-	if len(p.sections) != 3 || len(p.notes) != 1 || len(p.groups) != 2 {
+	if len(p.sections) != 4 || len(p.notes) != 1 || len(p.groups) != 2 {
 		t.Fatalf("%d grounds, %d note rows, %d group rows", len(p.sections), len(p.notes), len(p.groups))
 	}
 	inner, b := p.groups[0], p.groups[1]

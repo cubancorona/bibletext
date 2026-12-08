@@ -11,7 +11,8 @@ perspectives, anchored at the selection — Android's floating toolbar can't
 show a SubMenu inline and
 flattens SubMenus in its overflow, so a real submenu would bury the AI verbs
 while hoisting Cross-references above them). Cross-references also gets an
-inline slot when there's room; Share with citation / Share as image live in
+inline slot when there's room (and takes Study with AI's pinned inline slot when
+Assistant is None); Share with citation / Share as image live in
 the ⋮ overflow. Android now has **full audio parity** (`android/BtAudio.java`
 + `audio_android.go`): a `MediaPlayer` streams recorded chapters (±15s skip) and
 `TextToSpeech` reads aloud, with read-along verse highlight + the floating

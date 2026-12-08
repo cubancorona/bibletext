@@ -1520,11 +1520,106 @@ func completeTrailingSentenceIn(state *AppState, book string, chapter int, s str
 	return completeTrailingSentenceProse(corpus, s, at)
 }
 
-// endsOnTerminal reports a text that already ends on its sentence's terminal
-// punctuation, inside any closing quotation marks: nothing to complete.
-func endsOnTerminal(s string) bool {
-	r, _ := utf8.DecodeLastRuneInString(strings.TrimRight(s, " \t”’\"'"))
+// trimTrailingLiturgical strips a trailing unpunctuated liturgical rubric
+// ("Selah", or "Higgaion Selah" / "Higgaion") when it stands as a whole word
+// after whitespace, alongside any trailing closing quotation marks, so
+// sentence-terminal checks can inspect the sentence before the rubric.
+// Modern editions (BSB, NKJV) print Selah without a trailing period after the
+// sentence's own final punctuation ("…seek after falsehood? Selah",
+// "…deliver him.” Selah", "…hands. Higgaion Selah"); a mid-sentence ", Selah"
+// or "— Selah" (Psalms 67:1, 68:7, 68:32) or a place name ("…from Selah",
+// Isaiah 16:1) keeps its comma, dash, or word before the rubric and still
+// reports unterminated.
+func trimTrailingLiturgical(s string) string {
+	s = strings.TrimRight(s, " \t\n”’\"'")
+	for _, rubric := range []string{"Selah", "Higgaion"} {
+		if !strings.HasSuffix(s, rubric) {
+			continue
+		}
+		before := s[:len(s)-len(rubric)]
+		if r, size := utf8.DecodeLastRuneInString(before); size > 0 && unicode.IsSpace(r) {
+			s = strings.TrimRight(before, " \t\n”’\"'")
+		}
+	}
+	return s
+}
+
+func isSentenceTerminalRune(r rune) bool {
 	return r == '.' || r == '!' || r == '?' || r == '…'
+}
+
+// matchingBracketStart returns the byte offset of the opening mark ('(' or '[')
+// matching the closing mark at the end of s, or -1 when the opener lies before
+// the selection (e.g. Mark 7:4 closing the parenthetical opened in Mark 7:3).
+func matchingBracketStart(s string, openRune, closeRune rune) int {
+	depth := 0
+	for i := len(s); i > 0; {
+		r, size := utf8.DecodeLastRuneInString(s[:i])
+		i -= size
+		switch r {
+		case closeRune:
+			depth++
+		case openRune:
+			depth--
+			if depth == 0 {
+				return i
+			}
+		}
+	}
+	return -1
+}
+
+// endsOnTerminal reports a text that already ends on its sentence's terminal
+// punctuation — inside any closing quotation marks, before any trailing
+// unpunctuated liturgical rubric ("? Selah"), or inside a standalone /
+// sentence-closing parenthetical or bracketed sentence ("(Now an omer is a
+// tenth of an ephah.)", "…Samaritan woman?’ (For Jews have no dealings with
+// Samaritans.)"): nothing to complete or mark as omitted.
+//
+// A mid-sentence parenthetical aside ("Oh let me escape there (isn’t it a
+// little one?)", Genesis 19:20) is NOT complete: words before '(' belong to an
+// outer sentence that has not yet terminated.
+func endsOnTerminal(s string) bool {
+	c := trimTrailingLiturgical(s)
+	r, size := utf8.DecodeLastRuneInString(c)
+	if isSentenceTerminalRune(r) {
+		return true
+	}
+	var openRune rune
+	switch r {
+	case ')':
+		openRune = '('
+	case ']':
+		openRune = '['
+	default:
+		return false
+	}
+	inside := trimTrailingLiturgical(c[:len(c)-size])
+	ir, _ := utf8.DecodeLastRuneInString(inside)
+	if !isSentenceTerminalRune(ir) {
+		return false
+	}
+	// A period or ellipsis inside ')' / ']' always concludes a full sentence in
+	// English (including host sentences that place their final period inside a
+	// closing parenthetical, such as BSB John 7:22 and NKJV Jeremiah 25:14).
+	if ir == '.' || ir == '…' {
+		return true
+	}
+	// For '?' or '!' inside ')' / ']', distinguish a standalone/sentence-closing
+	// parenthetical from a mid-sentence parenthetical aside ("…there (isn’t it a
+	// little one?), and my soul will live." in Genesis 19:20, or "(for how could
+	// someone… assembly?)" in WEB 1 Timothy 3:5).
+	openIdx := matchingBracketStart(c, openRune, r)
+	if openIdx < 0 {
+		return true
+	}
+	before := strings.TrimSpace(strings.TrimLeft(c[:openIdx], " \t\n“‘\"'"))
+	if before == "" {
+		afterOpen := strings.TrimLeft(c[openIdx+utf8.RuneLen(openRune):], " \t\n“‘\"'")
+		first, _ := utf8.DecodeRuneInString(afterOpen)
+		return !unicode.IsLower(first)
+	}
+	return endsOnTerminal(c[:openIdx])
 }
 
 // completeTrailingSentenceProse is completeTrailingSentenceIn for a caller
@@ -2339,19 +2434,26 @@ const endOmissionEllipsis = " . . ."
 func addEndOmission(s string, terminal rune) string {
 	trimmed := strings.TrimRight(s, " \t\n")
 	core := strings.TrimRight(trimmed, " \t\n”’\"'")
-	if core == "" {
-		return s
+	if core == "" || endsOnTerminal(trimmed) {
+		return s // empty/quotes-only, or a complete sentence — nothing omitted at the end
 	}
-	switch r := []rune(core); r[len(r)-1] {
-	case '.', '!', '?', '…':
-		return s // a complete sentence — nothing omitted at the end
+	trailingQuotes := trimmed[len(core):]
+	if trailingQuotes != "" {
+		// Maizebook 5.3(d) / Bluebook Rule 5.3: when a closing quotation mark
+		// shielded a trailing clause mark from locateShareSelection's end-cut
+		// strip ("…from your jar,’", "…Canaan;”", "…live forever—”"), drop the
+		// clause mark before inserting the four-dot omission so ", . . . .’"
+		// and "; . . . .’" never collide.
+		if stripped := strings.TrimRight(core, " ,;:—"); stripped != "" {
+			core = stripped
+		}
 	}
 	switch terminal {
 	case '.', '!', '?':
 	default:
 		terminal = '.'
 	}
-	return core + endOmissionEllipsis + " " + string(terminal) + trimmed[len(core):]
+	return core + endOmissionEllipsis + " " + string(terminal) + trailingQuotes
 }
 
 // bracketStartCapital gives a share that BEGINS mid-sentence its Rule 5.3(b)(i)

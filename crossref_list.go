@@ -333,9 +333,15 @@ func composeCrossRefList(state *AppState, selected []Verse, refs []crossRef, tsk
 		label(treasuryLabel)
 		out.TSKRows = len(tsk)
 		out.Sections.Treasury = true
-		if len(selected) <= 1 {
-			out.Objects = append(out.Objects, crossRefSourceCards(state, tsk, selected, pal, onTap)...)
-			break
+		if len(selected) == 1 && selected[0].Verse > 0 {
+			sourced := make([]crossRef, len(tsk))
+			copy(sourced, tsk)
+			for i := range sourced {
+				if sourced[i].SourceVerse <= 0 {
+					sourced[i].SourceVerse = selected[0].Verse
+				}
+			}
+			tsk = sourced
 		}
 		sets, unkeyed := crossRefTreasurySets(tsk)
 		rows := make([]*crossRefSourceGroup, 0, len(sets))
@@ -352,8 +358,8 @@ func composeCrossRefList(state *AppState, selected []Verse, refs []crossRef, tsk
 			row.margin = margin
 			out.Objects = append(out.Objects, crossRefSection(row, pal))
 		}
-		// Older in-memory callers may not supply origins. Keep those rows
-		// visible without inventing a verse key for them.
+		// Multi-verse or verse-less in-memory callers may not supply origins.
+		// Keep those rows visible without inventing a verse key for them.
 		out.Objects = append(out.Objects, crossRefSourceCards(state, unkeyed, selected, pal, onTap)...)
 	}
 

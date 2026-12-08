@@ -213,7 +213,7 @@ func TestANoteClosesInsideThePanelWithoutMovingIt(t *testing.T) {
 	// words. (The fixture's third note is keyed past the text's end, so its
 	// letter closes the row: the words of its row are the ones before it.)
 	_, bodyBase := drv.RenderedTextSize("Ag", passage.size, fyne.TextStyle{}, passage.regular)
-	letters := 0
+	numbers, letters := 0, 0
 	for ri, row := range r.rows {
 		var word *canvas.Text
 		for _, tx := range row {
@@ -226,23 +226,27 @@ func TestANoteClosesInsideThePanelWithoutMovingIt(t *testing.T) {
 			if tx.Color != th.palette().Accent {
 				continue
 			}
-			letters++
+			if tx.FontSource == passage.marks.number {
+				numbers++
+			} else {
+				letters++
+			}
 			if want := passage.marks.size; tx.TextSize != want {
-				t.Errorf("the letter %q is %v points beside words of %v, want %v", tx.Text, tx.TextSize, passage.size, want)
+				t.Errorf("the marker %q is %v points beside words of %v, want %v", tx.Text, tx.TextSize, passage.size, want)
 			}
 			if word == nil {
-				t.Errorf("the letter %q stands on row %d with no word", tx.Text, ri)
+				t.Errorf("the marker %q stands on row %d with no word", tx.Text, ri)
 				continue
 			}
 			own, base := drv.RenderedTextSize(tx.Text, tx.TextSize, fyne.TextStyle{}, tx.FontSource)
 			lift := (word.Position().Y + bodyBase) - (tx.Position().Y + base)
 			if want := passage.marks.lift; lift < want-0.01 || lift > want+0.01 || tx.Size().Height > own.Height {
-				t.Errorf("the letter %q stands %v above the line of its row's words in a box %v tall (its glyphs are %v): want %v above, in a box no taller than its glyphs", tx.Text, lift, tx.Size().Height, own.Height, want)
+				t.Errorf("the marker %q stands %v above the line of its row's words in a box %v tall (its glyphs are %v): want %v above, in a box no taller than its glyphs", tx.Text, lift, tx.Size().Height, own.Height, want)
 			}
 		}
 	}
-	if letters != 3 {
-		t.Errorf("%d letters in the passage, want one for each of the verse's three notes", letters)
+	if numbers != 1 || letters != 3 {
+		t.Errorf("%d verse numbers and %d letters in the passage, want 1 verse number and one letter for each of the verse's three notes", numbers, letters)
 	}
 
 	// The note's row: a full tap, its printed line beside the letter's
@@ -332,8 +336,8 @@ func TestEachNoteStandsOnAGroundOfItsOwn(t *testing.T) {
 			groups = append(groups, x)
 		}
 	})
-	if len(sections) != 3 || len(notes) != 1 || len(groups) != 2 {
-		t.Fatalf("%d grounds, %d note rows, %d group rows; want a ground for each of the three notes, the first note's row, and the two groups", len(sections), len(notes), len(groups))
+	if len(sections) != 4 || len(notes) != 1 || len(groups) != 2 {
+		t.Fatalf("%d grounds, %d note rows, %d group rows; want a ground for each of the three notes plus the Treasury verse group, the first note's row, and the two groups", len(sections), len(notes), len(groups))
 	}
 	a, inner, b := notes[0], groups[0], groups[1]
 	pal := th.palette()
@@ -376,7 +380,9 @@ func TestEachNoteStandsOnAGroundOfItsOwn(t *testing.T) {
 		if x(g) != x(ground(0)) || g.Size().Width != ground(0).Size().Width {
 			t.Errorf("ground %d stands at %v, %v wide; the first at %v, %v wide", i, x(g), g.Size().Width, x(ground(0)), ground(0).Size().Width)
 		}
-		if i > 0 {
+		// Adjacent notes inside the publisher run sit crossRefSectionGap apart;
+		// the Treasury verse group follows its own section heading below.
+		if i > 0 && i < 3 {
 			if gap := y(g) - foot(ground(i-1)); gap != crossRefSectionGap {
 				t.Errorf("ground %d starts %v under the ground before it, want %v", i, gap, crossRefSectionGap)
 			}

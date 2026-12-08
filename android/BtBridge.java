@@ -2151,9 +2151,12 @@ public final class BtBridge {
                 if (notesEnabled) sh.add(0, 109, 3, "Share with note");
                 // Cross-references stays a plain root item: the toolbar may hoist
                 // it inline after Study with AI when there's room (a bonus slot on
-                // tablets), and it leads the custom items when AI is off — both
-                // consistent with the iOS ordering.
-                menu.add(0, 105, aiOn ? 102 : 100, "Cross-references");
+                // tablets), and when AI is off ("None") it takes Study with AI's
+                // pinned inline slot ahead of Share — matching the iOS ordering.
+                MenuItem xr = menu.add(0, 105, aiOn ? 102 : 100, "Cross-references");
+                if (!aiOn) {
+                    xr.setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
+                }
                 selectionMode = mode;
                 return true;
             }

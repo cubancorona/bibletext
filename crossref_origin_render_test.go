@@ -194,10 +194,17 @@ func originRenderContent(t *testing.T, kind string, st *AppState, span selSpan, 
 			t.Fatal("the lettered passage changed its synthetic source text")
 		}
 		var prefix strings.Builder
-		marks := 0
+		numbers, letters := 0, 0
 		for _, run := range passage.runs {
 			if run.Mark {
-				marks++
+				if run.Dim {
+					numbers++
+					if run.Text != fmt.Sprint(selected[0].Verse) || prefix.Len() != 0 {
+						t.Fatalf("verse number %q follows %q instead of leading the verse", run.Text, prefix.String())
+					}
+					continue
+				}
+				letters++
 				if run.Text != "a" || prefix.String() != "A synthetic " {
 					t.Fatalf("anchor %q follows %q instead of its exact source position", run.Text, prefix.String())
 				}
@@ -205,8 +212,8 @@ func originRenderContent(t *testing.T, kind string, st *AppState, span selSpan, 
 				prefix.WriteString(run.Text)
 			}
 		}
-		if marks != 1 || !treeHasText(top, publisherRunLabel(st.currentVersion().Abbrev)) {
-			t.Fatal("missing source label or exact anchor mark")
+		if numbers != 1 || letters != 1 || !treeHasText(top, publisherRunLabel(st.currentVersion().Abbrev)) {
+			t.Fatal("missing verse number, source label or exact anchor mark")
 		}
 		return
 	}

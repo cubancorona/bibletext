@@ -464,6 +464,9 @@ func frameLead(t string) string {
 // frameTail is the trailing half: "…" after a last letter or clause mark,
 // placed inside any closing quotation marks.
 func frameTail(t string) string {
+	if endsOnTerminal(t) {
+		return t
+	}
 	rs := []rune(t)
 	j := len(rs) - 1
 	for j >= 0 && strings.ContainsRune("’”\"')", rs[j]) {

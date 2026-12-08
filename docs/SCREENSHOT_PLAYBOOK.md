@@ -46,19 +46,18 @@ in [PLAY_LISTING.md](PLAY_LISTING.md), and the runner captures in
 
 ## 1. The eight shots
 
-Read from the upload-ready 1.2.17 iPhone set, which meets this list except
-where §7 says otherwise.
+From 1.2.29 on, the universal eight-shot sequence places Cross-references and Dark mode in the first three frames (the three portrait screenshots visible inline in App Store Search and Apple Ads), merges the two Notes scenes into the in-chapter Psalm 23 note, and moves Settings to shot 08:
 
 | # | Scene | Exact content | Appearance |
 | --- | --- | --- | --- |
 | 01 | Matthew 1, NKJV | Read. Header: BibleText, "New King James Version ▾", Go to, the verse-of-the-day sparkle, the gear; the recent-chapters row. "Matthew 1", "Chapter 1 of 28". The NKJV heading "The Genealogy of Jesus Christ", then verse 1 as its own paragraph, verses 2–6 as one paragraph and verse 7 opening the next: the Junicode reading face, the publisher's paragraphing, italic supplied words ("who had been the wife"). | Light |
-| 02 | Matthew 1, NKJV | The same frame as 01. | Dark |
-| 03 | Settings, Assistant | The Settings sheet over Read, at its ASSISTANT section: None, Gemini (Google) selected, ChatGPT (OpenAI), Claude (Anthropic), Grok (SpaceXSI); "Gemini key" with "Get a key ↗"; the key field **empty**, showing its placeholder; Paste, Test key, Clear; Model ▾ Recommended with its one-line note; the paragraph on what AI study sends, and the Privacy Policy link; TRANSLATIONS starting below. | Light |
+| 02 | Cross-references on Matthew 5:3, WEB | The Cross-references sheet over Read on Matthew 5 in the World English Bible: "Matthew 5:3", the red-letter quotation preview carrying its verse 3 marker and superscript caller, the edition's own cross-references ("WEB REFERENCES"), Gospel parallels ("Luke 6:20–23"), and the Treasury of Scripture Knowledge grouped under the verse 3 stem, with the OpenBible.info (CC-BY) and synopsis credits above Close. | Light |
+| 03 | Matthew 1, NKJV | The same frame as 01. | Dark |
 | 04 | The translation list | The Translation sheet ("Choose a Bible version.") over Read: New King James Version (NKJV) ticked, with "© Thomas Nelson (HarperCollins Christian) — license required" and the permission notice ending "Text provided via API.Bible (api.bible)."; then World English Bible (WEB), Berean Standard Bible (BSB), World English Bible (Catholic) (WEBC), each with its licence line; Close. | Light |
-| 05 | The notes list | Search, with the notes button beside Search and Find selected: "Search your notes…", "All 6 notes.", Everyone, Newest first; the six notes below, newest first, each with its passage, "(NKJV)", byline, date and delete button. | Light |
+| 05 | Study with AI on Psalm 82:1 | §2. | Light |
 | 06 | A note on Psalm 23 | Read, "Psalms 23", "Chapter 23 of 150". The received note on Psalms 23:1-3 open above verse 1, headed "Note from Friend · 2 of 2 in this chapter ›" with its minimise and delete controls; verses 1–3 under the note's wash, verse 4 without it; the divine name in small capitals. | Light |
 | 07 | The Books grid | Books: "Filter books", OLD TESTAMENT, the two-column grid from Genesis and Exodus down to Lamentations and Ezekiel, Psalms highlighted as the current book. | Light |
-| 08 | Study with AI on Psalm 82:1 | §2. | Light |
+| 08 | Settings, Assistant | The Settings sheet over Read, at its ASSISTANT section: None, Gemini (Google) selected, ChatGPT (OpenAI), Claude (Anthropic), Grok (SpaceXSI); "Gemini key" with "Get a key ↗"; the key field **empty**, showing its placeholder; Paste, Test key, Clear; Model ▾ Recommended with its one-line note; the paragraph on what AI study sends, and the Privacy Policy link; TRANSLATIONS starting below. | Light |
 
 The layout follows the device. The iPhone, the iPad and the Android phone are
 in portrait with the bottom bar (Read, Books, Search); the iPad and the
@@ -133,13 +132,13 @@ upload in sorted name order.
 | # | iPhone, `en-GB/` | iPad, `en-GB/ipad13/` | Mac, `en-GB/mac/` | Play, `phone/` and `tablet10/` |
 | --- | --- | --- | --- | --- |
 | 01 | `iphone-01-matthew1-nkjv.png` | `ipad-01-matthew1-nkjv.png` | `mac-01-matthew1-nkjv.png` | `01-matthew1-nkjv.png` |
-| 02 | `iphone-02-matthew1-dark.png` | `ipad-02-matthew1-dark.png` | `mac-02-matthew1-dark.png` | `02-matthew1-dark.png` |
-| 03 | `iphone-03-settings-ai.png` | `ipad-03-settings-ai.png` | `mac-03-settings-ai.png` | `03-settings-ai.png` |
+| 02 | `iphone-02-crossrefs-matthew5.png` | `ipad-02-crossrefs-matthew5.png` | `mac-02-crossrefs-matthew5.png` | `02-crossrefs-matthew5.png` |
+| 03 | `iphone-03-matthew1-dark.png` | `ipad-03-matthew1-dark.png` | `mac-03-matthew1-dark.png` | `03-matthew1-dark.png` |
 | 04 | `iphone-04-translations-nkjv.png` | `ipad-04-translations-nkjv.png` | `mac-04-translations-nkjv.png` | `04-translations-nkjv.png` |
-| 05 | `iphone-05-notes-list.png` | `ipad-05-notes-list.png` | `mac-05-notes-list.png` | `05-notes-list.png` |
+| 05 | `iphone-05-study-with-ai-psalm82.png` | `ipad-05-study-with-ai-psalm82.png` | `mac-05-study-with-ai-psalm82.png` | `05-study-with-ai-psalm82.png` |
 | 06 | `iphone-06-note-psalm23.png` | `ipad-06-note-psalm23.png` | `mac-06-note-psalm23.png` | `06-note-psalm23.png` |
 | 07 | `iphone-07-books-grid.png` | `ipad-07-books-grid.png` | `mac-07-books-grid.png` | `07-books-grid.png` |
-| 08 | `iphone-08-study-with-ai-psalm82.png` | `ipad-08-study-with-ai-psalm82.png` | `mac-08-study-with-ai-psalm82.png` | `08-study-with-ai-psalm82.png` |
+| 08 | `iphone-08-settings-ai.png` | `ipad-08-settings-ai.png` | `mac-08-settings-ai.png` | `08-settings-ai.png` |
 
 The App Store directories sit under `build/appstore/screenshots-ready-<v>/`,
 with the captures they were drawn from in `build/appstore/screenshots-<v>/{iphone,ipad13,mac}/`.

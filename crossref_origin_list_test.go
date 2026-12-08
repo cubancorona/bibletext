@@ -105,29 +105,31 @@ func TestOriginListTreasuryGroupsAreIndependentAndInitiallyCollapsed(t *testing.
 	}
 }
 
-func TestOriginListSoleTreasuryContributorOpensAndSingleVerseStaysFlat(t *testing.T) {
+func TestOriginListSingleContributorAndSingleVerseOpenUnderVerseKey(t *testing.T) {
 	app := test.NewApp()
 	defer app.Quit()
 	state := originListTreasuryFixture(t)
 	for _, tc := range []struct {
-		name       string
-		lo, hi     int
-		wantGroups int
-		wantCards  []string
+		name      string
+		lo, hi    int
+		wantGroup string
+		wantKey   string
+		wantCards []string
 	}{
-		{"one contributor in a range", 2, 3, 1, []string{"Exodus 1:1"}},
-		{"one selected verse", 1, 1, 0, []string{"Exodus 1:1", "Exodus 1:2"}},
+		{"one contributor in a range", 2, 3, "treasury:3", "3", []string{"Exodus 1:1"}},
+		{"one selected verse", 1, 1, "treasury:1", "1", []string{"Exodus 1:1", "Exodus 1:2"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			selected := versesBetween(state.Bible, "Genesis", 1, tc.lo, tc.hi)
 			refs := crossRefsForSelection(state, "", selSpan{lo: tc.lo, hi: tc.hi})
 			lst := buildCrossRefList(state, selected, refs, nil, lightPalette, func(crossRef) {})
+			requirePlainCrossRefExcerpt(t, passageIn(lst.Objects), selected)
 			groups := crossRefSourceRows(lst.Objects)
-			if len(groups) != tc.wantGroups {
-				t.Fatalf("got %d groups, want %d", len(groups), tc.wantGroups)
+			if len(groups) != 1 {
+				t.Fatalf("got %d groups, want 1", len(groups))
 			}
-			if len(groups) == 1 && (!groups[0].open || groups[0].id != "treasury:3") {
-				t.Errorf("sole contributor = %q, open=%v", groups[0].id, groups[0].open)
+			if !groups[0].open || groups[0].id != tc.wantGroup || groups[0].key == nil || groups[0].key.Text != tc.wantKey {
+				t.Errorf("sole contributor = %q (key=%v, open=%v), want %q (%q, open)", groups[0].id, groups[0].key, groups[0].open, tc.wantGroup, tc.wantKey)
 			}
 			if got := originListCardLabels(lst.Objects); !slices.Equal(got, tc.wantCards) {
 				t.Errorf("visible destinations = %v, want %v", got, tc.wantCards)

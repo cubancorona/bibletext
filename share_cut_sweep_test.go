@@ -162,11 +162,7 @@ func assertSharedCutInvariants(t *testing.T, st *AppState, corpus string, spans 
 	// don't count as omissions; only an unterminated text can omit words.
 	quote := formatBibleQuote(text, originalSentenceTerminal(st, text, -1, 0))
 	hasMark := strings.Contains(quote, " . . . ")
-	core := strings.TrimRight(text, " \u201d\u2019\"'")
-	completed := false
-	if r, _ := utf8.DecodeLastRuneInString(core); r == '.' || r == '!' || r == '?' || r == '…' {
-		completed = true
-	}
+	completed := endsOnTerminal(text)
 	omitsWords := !completed && sentenceHasWordBeforeTerminal(corpus, end)
 	if hasMark && !omitsWords {
 		t.Fatalf("%s: four-dot mark with no omitted words (…%q → %q)",
