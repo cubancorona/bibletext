@@ -1,0 +1,1 @@
+Consistent verse markers in cross-references. Opening cross-references on a single verse now shows its verse number in the quotation and groups Treasury entries under the same verse marker used for multi-verse selections. Choosing None under Assistant in Settings notes that Cross-references and Share remain available.

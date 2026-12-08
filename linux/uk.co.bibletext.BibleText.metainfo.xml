@@ -58,23 +58,48 @@
   <content_rating type="oars-1.1"/>
   <screenshots>
     <screenshot type="default">
-      <caption>Reading John 3 in the Berean Standard Bible, with the words of Christ in red</caption>
-      <image>https://raw.githubusercontent.com/cubancorona/bibletext/06f0b1cc60a7aca9ab313d4773612a27f9087921/docs/screenshots/linux/reading.png</image>
+      <caption>Reading Matthew 1 in the New King James Version, with publisher headings and paragraphs</caption>
+      <image>https://raw.githubusercontent.com/cubancorona/bibletext/441b66d19ecdafc5f6ca2b80b3d0f43446c70c46/docs/screenshots/linux/01-matthew1-nkjv.png</image>
     </screenshot>
     <screenshot>
-      <caption>Search results and cross-references beside the text</caption>
-      <image>https://raw.githubusercontent.com/cubancorona/bibletext/06f0b1cc60a7aca9ab313d4773612a27f9087921/docs/screenshots/linux/search.png</image>
+      <caption>Cross-references, publisher notes, Gospel parallels, and Treasury of Scripture Knowledge on Matthew 5:3</caption>
+      <image>https://raw.githubusercontent.com/cubancorona/bibletext/441b66d19ecdafc5f6ca2b80b3d0f43446c70c46/docs/screenshots/linux/02-crossrefs-matthew5.png</image>
     </screenshot>
     <screenshot>
-      <caption>A note received inside a shared link</caption>
-      <image>https://raw.githubusercontent.com/cubancorona/bibletext/06f0b1cc60a7aca9ab313d4773612a27f9087921/docs/screenshots/linux/note.png</image>
+      <caption>Reading Matthew 1 in the dark appearance</caption>
+      <image>https://raw.githubusercontent.com/cubancorona/bibletext/441b66d19ecdafc5f6ca2b80b3d0f43446c70c46/docs/screenshots/linux/03-matthew1-dark.png</image>
     </screenshot>
     <screenshot>
-      <caption>Settings, with the translation picker and the narration controls</caption>
-      <image>https://raw.githubusercontent.com/cubancorona/bibletext/06f0b1cc60a7aca9ab313d4773612a27f9087921/docs/screenshots/linux/settings.png</image>
+      <caption>Choosing between four Bible translations</caption>
+      <image>https://raw.githubusercontent.com/cubancorona/bibletext/441b66d19ecdafc5f6ca2b80b3d0f43446c70c46/docs/screenshots/linux/04-translations-nkjv.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Optional Study with AI actions on a selected verse</caption>
+      <image>https://raw.githubusercontent.com/cubancorona/bibletext/441b66d19ecdafc5f6ca2b80b3d0f43446c70c46/docs/screenshots/linux/05-study-with-ai-psalm82.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>A shared note open beside Psalms 23</caption>
+      <image>https://raw.githubusercontent.com/cubancorona/bibletext/441b66d19ecdafc5f6ca2b80b3d0f43446c70c46/docs/screenshots/linux/06-note-psalm23.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Browsing books of the Old and New Testaments</caption>
+      <image>https://raw.githubusercontent.com/cubancorona/bibletext/441b66d19ecdafc5f6ca2b80b3d0f43446c70c46/docs/screenshots/linux/07-books-grid.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Assistant settings using your own provider key</caption>
+      <image>https://raw.githubusercontent.com/cubancorona/bibletext/441b66d19ecdafc5f6ca2b80b3d0f43446c70c46/docs/screenshots/linux/08-settings-ai.png</image>
     </screenshot>
   </screenshots>
   <releases>
+    <release version="1.2.29" date="2026-12-08">
+      <description>
+        <p>Consistent verse markers in cross-references.</p>
+        <ul>
+          <li>Opening cross-references on a single verse now shows its verse number in the quotation and groups Treasury entries under the same verse marker used for multi-verse selections.</li>
+          <li>Choosing None under Assistant in Settings notes that Cross-references and Share remain available when AI features are hidden.</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.2.28" date="2026-11-26">
       <description>
         <p>Clearer AI study waiting and Settings controls.</p>

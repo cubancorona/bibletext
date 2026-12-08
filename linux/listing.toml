@@ -41,19 +41,30 @@ outro = "Works offline once a translation has downloaded. Free and open source."
 [screenshots]
 # Commit-pinned raw.githubusercontent.com URLs, so the listing does not churn
 # every release. All zeros means "not captured yet": the <screenshots> block
-# is left out until docs/screenshots/linux/ exists and this names its commit.
-# Captured by .github/workflows/linux-screenshots.yml; docs/screenshots/README.md
-# says how to replace them.
-ref = "06f0b1cc60a7aca9ab313d4773612a27f9087921"
+# is left out until docs/screenshots/linux/ exists on GitHub and this names
+# its commit (docs/SCREENSHOT_PLAYBOOK.md, §4 Linux).
+ref = "441b66d19ecdafc5f6ca2b80b3d0f43446c70c46"
 [[screenshots.item]]
-file = "reading.png"
-caption = "Reading John 3 in the Berean Standard Bible, with the words of Christ in red"
+file = "01-matthew1-nkjv.png"
+caption = "Reading Matthew 1 in the New King James Version, with publisher headings and paragraphs"
 [[screenshots.item]]
-file = "search.png"
-caption = "Search results and cross-references beside the text"
+file = "02-crossrefs-matthew5.png"
+caption = "Cross-references, publisher notes, Gospel parallels, and Treasury of Scripture Knowledge on Matthew 5:3"
 [[screenshots.item]]
-file = "note.png"
-caption = "A note received inside a shared link"
+file = "03-matthew1-dark.png"
+caption = "Reading Matthew 1 in the dark appearance"
 [[screenshots.item]]
-file = "settings.png"
-caption = "Settings, with the translation picker and the narration controls"
+file = "04-translations-nkjv.png"
+caption = "Choosing between four Bible translations"
+[[screenshots.item]]
+file = "05-study-with-ai-psalm82.png"
+caption = "Optional Study with AI actions on a selected verse"
+[[screenshots.item]]
+file = "06-note-psalm23.png"
+caption = "A shared note open beside Psalms 23"
+[[screenshots.item]]
+file = "07-books-grid.png"
+caption = "Browsing books of the Old and New Testaments"
+[[screenshots.item]]
+file = "08-settings-ai.png"
+caption = "Assistant settings using your own provider key"

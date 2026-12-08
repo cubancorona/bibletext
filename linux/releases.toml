@@ -15,6 +15,15 @@
 # are each a day before their tags, and stand.
 
 [[release]]
+version = "1.2.29"
+date = "2026-12-08"
+head = "Consistent verse markers in cross-references."
+bullets = [
+  "Opening cross-references on a single verse now shows its verse number in the quotation and groups Treasury entries under the same verse marker used for multi-verse selections.",
+  "Choosing None under Assistant in Settings notes that Cross-references and Share remain available when AI features are hidden.",
+]
+
+[[release]]
 version = "1.2.28"
 date = "2026-11-26"
 head = "Clearer AI study waiting and Settings controls."

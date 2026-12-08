@@ -202,6 +202,10 @@ Also confirm from the final AAB:
 - target audience and Families eligibility are selected from the real intended
   audience, not to avoid or trigger a policy track.
 
+## Release notes — 1.2.29
+
+> Consistent verse markers in cross-references. Opening cross-references on a single verse shows its verse number in the quotation and groups Treasury entries under the same verse marker as multi-verse selections. When Assistant is set to None in Settings, Cross-references now appears directly on the floating selection bar instead of the overflow menu.
+
 ## Release notes — 1.2.28
 
 > Clearer AI study waiting and Settings controls. Model and reasoning choices open in a clean list, key fields have clearer outlines, and progress bars match across study, translation and audio downloads. If an AI study request times out at a higher reasoning setting, retrying steps down to a faster setting automatically. Controls and pickers highlight immediately on touch.
