@@ -12,14 +12,14 @@ import (
 )
 
 type fakeVOTDNotifyBackend struct {
-	isSupported    bool
-	isBundleReady  bool
-	authStatus     votdNotifyAuthStatus
-	delegates      int
-	requestCalls   int
-	refreshCalls   int
-	cancelCalls    int
-	lastPlanned    []votdScheduledNotification
+	isSupported   bool
+	isBundleReady bool
+	authStatus    votdNotifyAuthStatus
+	delegates     int
+	requestCalls  int
+	refreshCalls  int
+	cancelCalls   int
+	lastPlanned   []votdScheduledNotification
 }
 
 func (f *fakeVOTDNotifyBackend) supported() bool   { return f.isSupported }
