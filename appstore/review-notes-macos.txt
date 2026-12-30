@@ -1,12 +1,12 @@
-VERSION 1.2.29 (macOS)
+VERSION 1.2.30 (macOS)
 
 BibleText is a Bible reader. No account, login, or registration is required, and reading, search, navigation, notes, and cross-references need no AI-provider key. Downloaded scripture stays readable and searchable offline; downloads and optional provider services need connectivity when used.
 
 WHAT CHANGED IN THIS BUILD
-Consistent verse markers in cross-references. Opening cross-references on a single verse now shows its verse number in the quotation and groups Treasury entries under the same verse marker used for multi-verse selections. Choosing None under Assistant in Settings also notes that Cross-references and Share remain available.
+Natural prose spacing on the Verse of the day card. Multi-verse prose passages on the Verse of the day card now flow as continuous sentences with the same line spacing as the reading page, while poetry and paragraph breaks keep their lines. Quotations and passage previews use spaced ellipsis points, and choosing the active fallback translation while offline saves that choice directly.
 
-HOW TO EXERCISE 1.2.29
-Open Matthew 5, select verse 3, right-click, and choose Cross-references. Confirm verse 3 is numbered in the quotation preview and that Treasury of Scripture Knowledge entries are grouped under the verse 3 marker alongside Gospel parallels and publisher references. Open Settings and confirm None under Assistant notes that Cross-references and Share remain available.
+HOW TO EXERCISE 1.2.30
+Click the Verse of the day sparkle icon in the top-right header to open today’s passage card and confirm prose flows cleanly with the reading page’s line spacing, then click Read in context to open the chapter. Select a passage, right-click, and choose Share to confirm excerpt ellipses use spaced points.
 
 STUDY GESTURE ON THE MAC
 Selection actions live on the right-click menu rather than a touch popover. Select any passage and right-click: the menu offers the system’s Copy and Look Up, Cross-references, Share and Study with AI. Choose None in Settings → Assistant to hide AI features. AI answers require a provider key; core reading needs none.

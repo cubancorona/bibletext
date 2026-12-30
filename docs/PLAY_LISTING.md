@@ -202,6 +202,10 @@ Also confirm from the final AAB:
 - target audience and Families eligibility are selected from the real intended
   audience, not to avoid or trigger a policy track.
 
+## Release notes — 1.2.30
+
+> Natural prose spacing on the Verse of the day card. Multi-verse prose passages on the Verse of the day card now flow as continuous sentences with the same line spacing as the reading page, while poetry and paragraph breaks keep their lines. Quotations and passage previews use spaced ellipsis points, and choosing the active fallback translation while offline saves that choice directly.
+
 ## Release notes — 1.2.29
 
 > Consistent verse markers in cross-references. Opening cross-references on a single verse shows its verse number in the quotation and groups Treasury entries under the same verse marker as multi-verse selections. When Assistant is set to None in Settings, Cross-references now appears directly on the floating selection bar instead of the overflow menu.

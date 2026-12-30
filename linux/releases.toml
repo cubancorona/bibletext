@@ -15,6 +15,15 @@
 # are each a day before their tags, and stand.
 
 [[release]]
+version = "1.2.30"
+date = "2026-12-30"
+head = "Natural prose spacing on the Verse of the day card."
+bullets = [
+  "Multi-verse prose passages on the Verse of the day card now flow as continuous sentences with the same line spacing as the reading page, while poetry and paragraph breaks keep their lines.",
+  "Quotations and passage previews use spaced ellipsis points, and choosing the active fallback translation while offline saves that choice directly.",
+]
+
+[[release]]
 version = "1.2.29"
 date = "2026-12-08"
 head = "Consistent verse markers in cross-references."
