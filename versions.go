@@ -827,6 +827,7 @@ const (
 // translation only for the reader's own choice or its own return (D13, D19).
 func switchVersion(state *AppState, id string, cause switchCause) {
 	if state == nil || id == state.CurrentVersion {
+		acceptCurrentVersion(state, id, cause)
 		return
 	}
 	v, ok := versionByID(id)
@@ -902,6 +903,35 @@ func clearVersionStale(state *AppState, id string) {
 		return
 	}
 	delete(state.staleVersions, id)
+}
+
+// acceptCurrentVersion spends a launch's substitution record when the reader
+// explicitly chooses the translation already on screen. While a fallback (or a
+// translation an arrival later brought) is shown in place of preferredVersion
+// — or while keyRemovedVersion explains why the default replaced a cleared-key
+// translation — tapping its checked row in the picker accepts what is shown as
+// the reader's own choice and saves it immediately (preserving any scroll
+// anchor on the open chapter via flushReadingState), without reloading or
+// rebuilding the page. An arrival naming the translation already on screen
+// (byArrival) is not the reader's choice and leaves the record intact (D13); a
+// tap when no substitution or key-removed notice is in force does nothing.
+func acceptCurrentVersion(state *AppState, id string, cause switchCause) {
+	if state == nil || cause != byReader || id == "" || id != state.CurrentVersion {
+		return
+	}
+	if v, ok := versionByID(id); !ok || !v.canSelect() {
+		return
+	}
+	if state.preferredVersion == "" && state.keyRemovedVersion == "" {
+		return
+	}
+	state.preferredVersion = ""
+	state.keyRemovedVersion = ""
+	if state.loadPhase == loadReady && state.CurrentBook != "" {
+		flushReadingState(state)
+	} else {
+		persistReadingPosition(state)
+	}
 }
 
 func applyLoadedVersion(state *AppState, v BibleVersion, data *BibleData, mode dataMode, cause switchCause) {
@@ -1028,6 +1058,7 @@ func applyLoadedVersion(state *AppState, v BibleVersion, data *BibleData, mode d
 	// Remember the chosen translation (and current location) across launches.
 	persistReadingPosition(state)
 	rebuildWindow(state)
+	syncVOTDNotifications(state)
 }
 
 // clampToCurrentVersion keeps the open book/chapter valid for the active version

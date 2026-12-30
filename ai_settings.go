@@ -1050,15 +1050,87 @@ func openAISettings(state *AppState) {
 	form.Add(bibleKeysFooter)
 	form.Add(sheetGapAfterCaption())
 	form.Add(sectionLabel("READING", pal))
-	// The only place the verse of the day is named. Its control is an
-	// unlabelled icon, and the toolkit has no tooltip and no accessibility
-	// layer to name it with, so the caption is the honest mitigation.
-	form.Add(settingsGroup(pal, textSizeRow,
-		caption("Verse of the day: the sparkle in the header opens today's passage, with a jump to read it in context.")))
+	form.Add(settingsGroup(pal, textSizeRow))
 	form.Add(sheetGap())
 	form.Add(sectionLabel("SHARED NOTES", pal))
 	form.Add(settingsGroup(pal, notes, widget.NewSeparator(), deleteNotesRow))
 	form.Add(notesNote)
+	if votdNotificationsOffered() {
+		const votdDefaultCaption = "Delivers one notification each day on this device with today's passage."
+		votdNote := widget.NewRichText(&widget.TextSegment{
+			Text:  votdDefaultCaption,
+			Style: widget.RichTextStyle{ColorName: colorNameMuted, SizeName: theme.SizeNameCaptionText},
+		})
+		votdNote.Wrapping = fyne.TextWrapWord
+		setVOTDCaption := func(msg string) {
+			votdNote.Segments = []widget.RichTextSegment{&widget.TextSegment{
+				Text:  msg,
+				Style: widget.RichTextStyle{ColorName: colorNameMuted, SizeName: theme.SizeNameCaptionText},
+			}}
+			votdNote.Refresh()
+			if fitSheet != nil {
+				fitSheet()
+				fitSheet()
+			}
+		}
+
+		var updatingVOTDCheck bool
+		votdCheck := newWrapCheck("Daily verse notification", nil)
+		votdCheck.SetChecked(votdNotifyEnabled())
+
+		votdTimeRow := newSettingsPickerRow(state, "Delivery time", formatVOTDNotifyTime(votdNotifyMinutes()))
+		applyVOTDResult := func(status votdNotifyAuthStatus) {
+			switch status {
+			case votdNotifyAuthorized:
+				setVOTDCaption(votdDefaultCaption)
+			case votdNotifyUnbundled:
+				updatingVOTDCheck = true
+				votdCheck.SetChecked(false)
+				updatingVOTDCheck = false
+				setVOTDCaption("Run the packaged BibleText app bundle to enable notifications on macOS.")
+			default:
+				updatingVOTDCheck = true
+				votdCheck.SetChecked(false)
+				updatingVOTDCheck = false
+				setVOTDCaption("Notifications are turned off for BibleText in System Settings.")
+			}
+		}
+
+		votdCheck.OnChanged = func(on bool) {
+			if updatingVOTDCheck {
+				return
+			}
+			if !on {
+				disableVOTDNotifications()
+				setVOTDCaption(votdDefaultCaption)
+				return
+			}
+			enableVOTDNotificationsInteractive(state, applyVOTDResult)
+		}
+
+		votdTimeChoices := votdNotifyTimeChoices()
+		votdTimeRow.OnTapped = func() {
+			showSettingsChoicePicker(state, cnv, pal, "Delivery time",
+				func() []string { return votdTimeChoices },
+				func() string { return formatVOTDNotifyTime(votdNotifyMinutes()) },
+				func(chosen string) {
+					mins, ok := parseVOTDNotifyTime(chosen)
+					if !ok {
+						return
+					}
+					setVOTDNotifyMinutes(mins)
+					votdTimeRow.SetText(formatVOTDNotifyTime(mins))
+					if votdCheck.Checked {
+						enableVOTDNotificationsInteractive(state, applyVOTDResult)
+					}
+				})
+		}
+
+		form.Add(sheetGapAfterCaption())
+		form.Add(sectionLabel("VERSE OF THE DAY", pal))
+		form.Add(settingsGroup(pal, votdCheck, widget.NewSeparator(), votdTimeRow))
+		form.Add(votdNote)
+	}
 	if redLetterSupported() {
 		// His words close the sheet — a standing layout choice: the
 		// last thing the reader sees before returning to the text. Under its own

@@ -90,8 +90,9 @@ const (
 	noteExcerptGuessWidth float32 = 300
 )
 
-// noteExcerptEllipsis ends the last row of a selection that runs on.
-const noteExcerptEllipsis = "…"
+// noteExcerptEllipsis ends the last row of a selection that runs on, using
+// Bluebook Rule 5.3 spaced periods rather than the single-glyph "…".
+const noteExcerptEllipsis = " . . ."
 
 // noteExcerptMaxLinesFor is the line budget for a sheet on this canvas: the
 // short budget on a phone in landscape, three everywhere else. Desktops keep
@@ -240,7 +241,7 @@ func noteExcerptLines(text string, width float32, max int, measure func(string) 
 	if max < 1 {
 		max = 1
 	}
-	words := strings.Fields(text)
+	words := reglueSpacedEllipsis(strings.Fields(text))
 	var lines []string
 	cur := ""
 	cut := false
@@ -317,6 +318,9 @@ func noteExcerptEllipsize(line string, width float32, measure func(string) float
 		}
 		rs := []rune(s)
 		s = trim(string(rs[:len(rs)-1]))
+	}
+	if s == "" {
+		return strings.TrimLeft(noteExcerptEllipsis, " ")
 	}
 	return s + noteExcerptEllipsis
 }

@@ -337,18 +337,18 @@ func TestSpanNeedsEveryVerse(t *testing.T) {
 	if d.reference() != "John 3:16–17" {
 		t.Errorf("reference %q", d.reference())
 	}
-	if want := "For God so loved the world.\nFor God didn't send his Son to judge."; d.text() != want {
-		t.Errorf("text %q, want the verses on their own lines", d.text())
+	if want := "For God so loved the world. For God didn't send his Son to judge."; d.text() != want {
+		t.Errorf("text %q, want same-paragraph prose joined with a space", d.text())
 	}
 }
 
 func TestFragmentFrame(t *testing.T) {
 	cases := []struct{ in, want string }{
-		{"for all have sinned, and fall short of the glory of God;", "… for all have sinned, and fall short of the glory of God;…"},
+		{"for all have sinned, and fall short of the glory of God;", ". . . for all have sinned, and fall short of the glory of God . . ."},
 		{"‘The LORD bless you, and keep you.", "‘The LORD bless you, and keep you."},
-		{"Love is patient and is kind", "Love is patient and is kind…"},
-		{"to give you hope and a future.”", "… to give you hope and a future.”"},
-		{"says the LORD,”", "… says the LORD,…”"},
+		{"Love is patient and is kind", "Love is patient and is kind . . ."},
+		{"to give you hope and a future.”", ". . . to give you hope and a future.”"},
+		{"says the LORD,”", ". . . says the LORD . . .”"},
 		{"Always rejoice.", "Always rejoice."},
 		{"  ", ""},
 	}
@@ -545,9 +545,9 @@ func TestTheCardBalancesItsMarksAroundTheEllipsis(t *testing.T) {
 	cases := []struct{ text, want string }{
 		{"“You are the light of the world. A city located on a hill can’t be hidden.",
 			"“You are the light of the world. A city located on a hill can’t be hidden.”"},
-		{"for God so loved the world", "… for God so loved the world…"},
-		{"“for God so loved the world", "“… for God so loved the world…”"},
-		{"hold your peace.”", "“… hold your peace.”"},
+		{"for God so loved the world", ". . . for God so loved the world . . ."},
+		{"“for God so loved the world", "“. . . for God so loved the world . . .”"},
+		{"hold your peace.”", "“. . . hold your peace.”"},
 		{"Hold your peace.”", "“Hold your peace.”"},
 	}
 	for _, c := range cases {
@@ -557,6 +557,14 @@ func TestTheCardBalancesItsMarksAroundTheEllipsis(t *testing.T) {
 		if got != c.want {
 			t.Errorf("card text for %q:\n got %q\nwant %q", c.text, got, c.want)
 		}
+	}
+}
+
+func TestReglueSpacedEllipsisKeepsDotsAndQuotesTogether(t *testing.T) {
+	got := reglueSpacedEllipsis(strings.Fields("“. . . for God so loved . . . .”"))
+	want := []string{"“. . . for", "God", "so", "loved . . . .”"}
+	if strings.Join(got, "|") != strings.Join(want, "|") {
+		t.Fatalf("reglueSpacedEllipsis = %q, want %q", got, want)
 	}
 }
 
@@ -701,4 +709,106 @@ func cardDrawnText(p *readingParagraph) string {
 		b.WriteString(f.text)
 	}
 	return b.String()
+}
+
+func TestTheCardJoinsProseAndPreservesPoeticAndParagraphBreaks(t *testing.T) {
+	// 1. Same-paragraph prose (Titus 3:4-7) flows continuously with no hard
+	// line break at verse boundaries.
+	prose := dayVerse{
+		Book: "Titus", Chapter: 3, Lo: 4, Hi: 7,
+		Verses: []Verse{
+			{BookName: "Titus", Chapter: 3, Verse: 4, Text: "But when the kindness and the love of God our Savior toward man appeared,"},
+			{BookName: "Titus", Chapter: 3, Verse: 5, Text: "not by works of righteousness which we have done,"},
+		},
+	}
+	wantProse := "But when the kindness and the love of God our Savior toward man appeared, not by works of righteousness which we have done,"
+	if got := prose.text(); got != wantProse {
+		t.Errorf("prose text():\n got %q\nwant %q", got, wantProse)
+	}
+	if got := cardDrawnText(newReadingParagraph(prose.runs("nkjv", false), 16, color.Black, color.Black, nil, nil)); got != wantProse {
+		t.Errorf("prose drawn text:\n got %q\nwant %q", got, wantProse)
+	}
+
+	// 2. Poetry (Numbers 6:24-26): verse 24 is a single poetic clause without
+	// an internal newline, while verses 25 and 26 carry internal newlines;
+	// poeticJoin keeps every verse boundary and internal poem line on its own row.
+	poem := dayVerse{
+		Book: "Numbers", Chapter: 6, Lo: 24, Hi: 26,
+		Verses: []Verse{
+			{BookName: "Numbers", Chapter: 6, Verse: 24, Text: "“The Lord bless you and keep you;"},
+			{BookName: "Numbers", Chapter: 6, Verse: 25, Text: "The Lord make His face shine upon you,\nAnd be gracious to you;"},
+			{BookName: "Numbers", Chapter: 6, Verse: 26, Text: "The Lord lift up His countenance upon you,\nAnd give you peace.”"},
+		},
+	}
+	wantPoem := "“The Lord bless you and keep you;\nThe Lord make His face shine upon you,\nAnd be gracious to you;\nThe Lord lift up His countenance upon you,\nAnd give you peace.”"
+	if got := poem.text(); got != wantPoem {
+		t.Errorf("poem text():\n got %q\nwant %q", got, wantPoem)
+	}
+	if got := cardDrawnText(newReadingParagraph(poem.runs("nkjv", false), 16, color.Black, color.Black, nil, nil)); got != wantPoem {
+		t.Errorf("poem drawn text:\n got %q\nwant %q", got, wantPoem)
+	}
+
+	// 3. Multi-paragraph prose: ParaStart on a later verse breaks the paragraph
+	// and adds votdCardParaGapEm of vertical air above the new paragraph's row.
+	st, win := smallPhone(t)
+	votdSynchronousRemeasure(t)
+	multi := dayVerse{
+		Book: "Titus", Chapter: 3, Lo: 6, Hi: 8,
+		Verses: []Verse{
+			{BookName: "Titus", Chapter: 3, Verse: 6, Text: "whom He poured out on us abundantly through Jesus Christ our Savior,"},
+			{BookName: "Titus", Chapter: 3, Verse: 7, Text: "that having been justified by His grace we should become heirs according to the hope of eternal life."},
+			{BookName: "Titus", Chapter: 3, Verse: 8, ParaStart: true, Text: "This is a faithful saying."},
+		},
+	}
+	if !strings.Contains(multi.text(), "eternal life.\n\nThis is a faithful saying.") {
+		t.Errorf("multi-paragraph text() missing paragraph break: %q", multi.text())
+	}
+	showVerseOfDayCard(st, multi)
+	pop := topPopup(t, win)
+	test.WidgetRenderer(pop).Layout(pop.Size())
+	body := findReadingParagraph(pop.Content)
+	if body == nil {
+		t.Fatal("the card sets no reading paragraph")
+	}
+	r := test.WidgetRenderer(body).(*readingParagraphRenderer)
+	if len(r.rows) < 3 {
+		t.Fatalf("expected at least 3 rows, got %d", len(r.rows))
+	}
+	wantPitch := body.size * float32(readingLinePitchEm)
+	if got := r.rows[1][0].Position().Y - r.rows[0][0].Position().Y; got < wantPitch-0.05 || got > wantPitch+0.05 {
+		t.Errorf("intra-paragraph row step = %.3f, want reading pitch %.3f (raw rowH %.3f)", got, wantPitch, r.rowH)
+	}
+	if r.rowH <= wantPitch+0.5 {
+		t.Errorf("premise: expected Junicode declared rowH (%.2f) to exceed pinned reading pitch (%.2f)", r.rowH, wantPitch)
+	}
+	paraIdx := -1
+	for i, row := range r.rows {
+		if len(row) > 0 && row[0].Text == "This" {
+			paraIdx = i
+			break
+		}
+	}
+	if paraIdx <= 0 {
+		t.Fatalf("did not find second paragraph's opening row among %d rows", len(r.rows))
+	}
+	wantParaStep := wantPitch + body.size*votdCardParaGapEm
+	if got := r.rows[paraIdx][0].Position().Y - r.rows[paraIdx-1][0].Position().Y; got < wantParaStep-0.05 || got > wantParaStep+0.05 {
+		t.Errorf("paragraph-break row step = %.3f, want %.3f", got, wantParaStep)
+	}
+	lastIdx := len(r.rows) - 1
+	wantMinH := r.rows[lastIdx][0].Position().Y + r.rowH
+	if got := body.MinSize().Height; got < wantMinH-0.05 || got > wantMinH+0.05 {
+		t.Errorf("body MinSize().Height = %.3f, want %.3f (unclipped final descender box)", got, wantMinH)
+	}
+
+	// Control: default newReadingParagraph (used by newCrossRefPassage) keeps
+	// the face's declared rowH so raised UI markers retain their headroom.
+	plain := newReadingParagraph([]cardRun{{Text: "First row."}, {Text: "Second row.", Break: true}},
+		body.size, color.Black, color.Black, styledPaneFont(), cardItalicFont())
+	plain.Resize(fyne.NewSize(300, 200))
+	pr := test.WidgetRenderer(plain).(*readingParagraphRenderer)
+	pr.Layout(fyne.NewSize(300, 200))
+	if got := pr.rows[1][0].Position().Y - pr.rows[0][0].Position().Y; got != pr.rowH {
+		t.Errorf("default readingParagraph row step = %.3f, want raw rowH %.3f", got, pr.rowH)
+	}
 }

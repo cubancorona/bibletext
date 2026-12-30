@@ -1070,15 +1070,20 @@ decisions*.
 Verifying the change that closed `D17`–`D21` raised three questions that
 are the owner's rather than defects. Each follows from a rule this document
 already holds, and each is safe as it stands. The second was decided on 15
-October 2026; the first and third are open.
+October 2026 and the first on 10 December 2026; the third is open.
 
-- **Accepting a substitution.** While the WEB is shown in place of a
-  remembered NKJV, the WEB's row is checked, and tapping it does nothing:
-  `switchVersionInteractive` returns at once for the translation on screen,
-  so no landing spends the record. The reader who wants the WEB has to choose
-  another translation and come back. A tap on the checked row could spend the
-  record as the reader's own choice of what is shown; it could also be a
-  habit of closing the picker, and cost a reader the choice they made.
+- **Accepting a substitution — decided 10 December 2026.** While the WEB (or a
+  translation a shared link later brought) is shown in place of a remembered
+  NKJV, its row is checked in the picker. Closing the picker (`Close`, Escape,
+  or tapping outside) or following an arriving link to the shown translation
+  (`byArrival`, `D13`) keeps the remembered choice intact, whereas tapping the
+  checked row itself (`byReader`, `acceptCurrentVersion`) accepts what is shown
+  as the reader's own choice: it clears `preferredVersion` (and any
+  `keyRemovedVersion` notice) and flushes the reading state immediately
+  (`flushReadingState`, preserving the open chapter's scroll anchor) without
+  reloading or rebuilding the page. Guarded by
+  `TestTappingTheSubstitutedTranslationAcceptsItPersistently` and the expanded
+  same-version choice transitions in `TestArrivalJourneysKeepTheirPromise`.
 - **A key cleared on purpose — decided 15 October 2026** (decision 11 in
   `docs/ROADMAP.md`, for 1.2.23). `D9` recorded the choice for any launch
   that could not select the translation, including one after the reader

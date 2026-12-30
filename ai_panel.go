@@ -1177,7 +1177,7 @@ func oneLinePreview(s string, maxRunes int) string {
 	s = strings.Join(strings.Fields(s), " ")
 	r := []rune(s)
 	if len(r) > maxRunes {
-		return string(r[:maxRunes]) + "…"
+		return strings.TrimRight(string(r[:maxRunes]), " \t,;:—–") + endOmissionEllipsis
 	}
 	return s
 }

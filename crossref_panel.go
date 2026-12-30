@@ -585,7 +585,7 @@ func crossRefPreview(text string) string {
 			cut = cut[:i]
 		}
 	}
-	return strings.TrimRight(cut, " ,;:") + "…"
+	return strings.TrimRight(cut, " ,;:—–") + endOmissionEllipsis
 }
 
 // crossRefCard is one card of the list: the passage it follows and previews,

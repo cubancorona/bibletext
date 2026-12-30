@@ -111,14 +111,18 @@ func TestTheMacFrameChangeKeepsTheReadersPlace(t *testing.T) {
 	apply := nativeFunctionSource(t, "reading_macos.go", "static void btMacApplyFrame(double x, double y, double w, double h) {")
 	read := strings.Index(apply, "btMacKeepTextReflow();")
 	frame := strings.Index(apply, "gScroll.frame = r;")
-	insets := strings.Index(apply, "btMacApplyInsets(gScroll.contentSize.width)")
+	unmag := strings.Index(apply, "btMacUnmagnifiedContentSize(gScroll).width")
+	insets := strings.Index(apply, "btMacApplyInsets(unmagnifiedW)")
 	note := strings.Index(apply, "if (changed || insetChanged) btMacRefreshNote();")
 	put := strings.Index(apply, "if (!btMacPutTextReflow() && keepVerse > 0) btMacPutTopOfView(keepVerse, keepDelta);")
 	reassert := strings.Index(apply, "btMacReassertPlacement();")
-	if read < 0 || frame < 0 || insets < 0 || note < 0 || put < 0 || reassert < 0 ||
-		!(read < frame && frame < insets && insets < note && note < put && put < reassert) {
+	if read < 0 || frame < 0 || unmag < 0 || insets < 0 || note < 0 || put < 0 || reassert < 0 ||
+		!(read < frame && frame < unmag && unmag < insets && insets < note && note < put && put < reassert) {
 		t.Error("btMacApplyFrame does not read the top of the view before the frame is set and put it back after " +
-			"the insets and the note's bands and before the re-assert")
+			"the unmagnified insets and the note's bands and before the re-assert")
+	}
+	if strings.Contains(apply, "gScroll.contentSize") {
+		t.Error("btMacApplyFrame must read btMacUnmagnifiedContentSize(gScroll), not gScroll.contentSize which shrinks under optical magnification")
 	}
 	if !strings.Contains(apply, "fabs(r.size.width - gScroll.frame.size.width) >= 0.5") {
 		t.Error("btMacApplyFrame keeps the place for a frame that keeps its width too; only a change of width rewraps")

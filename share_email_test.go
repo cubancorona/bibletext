@@ -62,9 +62,9 @@ func TestAMailtoLinkIsKeptTo2000Characters(t *testing.T) {
 				t.Fatalf("the cut body does not end in the whole citation %q: …%q", c.tail, body[max(0, len(body)-120):])
 			}
 			head := strings.TrimSuffix(body, c.tail)
-			wantEnd := "…"
+			wantEnd := " . . ."
 			if c.quoted {
-				wantEnd = "…”"
+				wantEnd = " . . .”"
 			}
 			if !strings.HasSuffix(head, wantEnd) {
 				t.Errorf("the passage ends %q, want %q", head[max(0, len(head)-30):], wantEnd)

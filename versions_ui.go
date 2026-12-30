@@ -294,7 +294,8 @@ func fullPendingNotice(state *AppState) string {
 	//
 	// AND IT PROMISES ONLY WHAT THE APP DOES. It used to end "comes back when
 	// it can", and nothing in a running app brings it back: the choice is
-	// spent only by a landing, and nothing retries the remembered translation
+	// spent only by a landing (or by choosing the translation already shown,
+	// accepting the substitution), and nothing retries the remembered translation
 	// when the credential store unlocks or the network returns. What does
 	// bring it back is the next launch, whose restore tries the saved choice,
 	// and the reader choosing it or a link to it. The sentence offers the
@@ -686,6 +687,7 @@ var _ fyne.Tappable = (*tapBox)(nil)
 // load captures it, and it ends with this load in finishVersionLoad (D19).
 func switchVersionInteractive(state *AppState, id string, cause switchCause) {
 	if state == nil || id == state.CurrentVersion {
+		acceptCurrentVersion(state, id, cause)
 		return
 	}
 	v, ok := versionByID(id)

@@ -308,15 +308,19 @@ func TestSettingsSheetSqueezesNothing(t *testing.T) {
 					}
 				}
 				walk(popup)
-				// Control: the walk reaches the rows this is about, the three
-				// switches and a Clear under each key field showing.
+				// Control: the walk reaches the rows this is about, the switches
+				// and a Clear under each key field showing.
+				wantSwitches := 3
+				if votdNotificationsOffered() {
+					wantSwitches++
+				}
 				wantClears := 2
 				if id == "" {
 					wantClears = 1
 				}
-				if switches != 3 || clears != wantClears {
-					t.Fatalf("control: the walk reached %d switches and %d Clear buttons, want 3 and %d",
-						switches, clears, wantClears)
+				if switches != wantSwitches || clears != wantClears {
+					t.Fatalf("control: the walk reached %d switches and %d Clear buttons, want %d and %d",
+						switches, clears, wantSwitches, wantClears)
 				}
 			})
 		}
@@ -339,8 +343,12 @@ func TestSettingsSheetStaysACardWhenThereIsRoom(t *testing.T) {
 
 	popup := pickerPopup(t, state, showAISettings)
 	top, bottom := sheetBox(t, popup)
-	if h := bottom - top; h > 1600 {
-		t.Errorf("sheet grew to %vpt on a 2400pt canvas — it should stay its natural height", h)
+	maxNatural := float32(1600)
+	if votdNotificationsOffered() {
+		maxNatural = 1800
+	}
+	if h := bottom - top; h > maxNatural {
+		t.Errorf("sheet grew to %vpt on a 2400pt canvas — it should stay its natural height (<= %vpt)", h, maxNatural)
 	}
 }
 

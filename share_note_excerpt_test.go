@@ -379,12 +379,12 @@ func TestNoteExcerptLines(t *testing.T) {
 	}{
 		{"aaaa bbbb", 10, 3, []string{"aaaa bbbb"}},
 		{"aaaa bbbb cccc", 10, 3, []string{"aaaa bbbb", "cccc"}},
-		{"aaaa bbbb cccc dddd eeee", 10, 2, []string{"aaaa bbbb", "cccc dddd…"}},
-		{"aaaa bbbb, cccc dddd", 10, 1, []string{"aaaa bbbb…"}},
-		{"aaa bbb, ccccccc", 9, 1, []string{"aaa bbb…"}},
-		{"aaaa bbbbb cccc", 10, 1, []string{"aaaa…"}},
+		{"aaaa bbbb cccc dddd eeee", 10, 2, []string{"aaaa bbbb", "cccc . . ."}},
+		{"aaaa bbbb, cccc dddd", 10, 1, []string{"aaaa . . ."}},
+		{"aaa bbb, ccccccc", 9, 1, []string{"aaa . . ."}},
+		{"aaaa bbbbb cccc", 10, 1, []string{"aaaa . . ."}},
 		{"xxxxxxxxxxxxxxxxxxxxxxxxx", 10, 3, []string{"xxxxxxxxxx", "xxxxxxxxxx", "xxxxx"}},
-		{"xxxxxxxxxxxxxxxxxxxxxxxxx yy", 10, 2, []string{"xxxxxxxxxx", "xxxxxxxxx…"}},
+		{"xxxxxxxxxxxxxxxxxxxxxxxxx yy", 10, 2, []string{"xxxxxxxxxx", "xxxx . . ."}},
 		{"ab xxxxxxxxxxxxxx", 10, 3, []string{"ab", "xxxxxxxxxx", "xxxx"}},
 		{"Lᴏʀᴅ Lᴏʀᴅ", 9, 3, []string{"Lᴏʀᴅ Lᴏʀᴅ"}},
 	} {

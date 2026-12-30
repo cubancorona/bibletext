@@ -329,14 +329,29 @@ func (d dayVerse) reference() string {
 }
 
 // text is the passage as it should be DRAWN: each verse as the edition sets it
-// (the divine name in small capitals, poem lines kept), one verse per line so
-// a run of verses reads as the run it is.
+// (the divine name in small capitals, poem lines kept), joined as continuous
+// prose within a paragraph, with poem verse boundaries on their own lines and
+// publisher paragraph starts separated by a blank line.
 func (d dayVerse) text() string {
-	parts := make([]string, 0, len(d.Verses))
-	for _, v := range d.Verses {
-		parts = append(parts, strings.TrimSpace(smallCapsText(v)))
+	var b strings.Builder
+	for i, v := range d.Verses {
+		piece := strings.TrimSpace(smallCapsText(v))
+		if piece == "" {
+			continue
+		}
+		if b.Len() > 0 {
+			switch {
+			case v.ParaStart:
+				b.WriteString("\n\n")
+			case poeticJoin(d.Verses[i-1].Text, v.Text):
+				b.WriteByte('\n')
+			default:
+				b.WriteByte(' ')
+			}
+		}
+		b.WriteString(piece)
 	}
-	return strings.Join(parts, "\n")
+	return b.String()
 }
 
 // resolveDayPassage looks the passage up in the edition. Every verse of a run
@@ -437,16 +452,22 @@ func dayIndex(day int64, n int) int {
 	return i
 }
 
+const (
+	votdLeadEllipsis = ". . . "
+	votdTailEllipsis = " . . ."
+)
+
 // fragmentFrame marks a passage that begins or ends mid-sentence so it reads as
-// a quotation rather than a fault: a leading "… " where the first letter is
-// lower-case, a trailing "…" where the last mark is a letter or a clause
-// mark. Opening and closing quotation marks are looked past, not counted; an
-// ellipsis that belongs inside a closing quote is put there.
+// a quotation rather than a fault: a leading ". . . " where the first letter is
+// lower-case, a trailing " . . ." where the last mark is a letter or a clause
+// mark (with any trailing clause punctuation dropped per Bluebook / Maizebook
+// Rule 5.3). Opening and closing quotation marks are looked past, not counted;
+// an ellipsis that belongs inside a closing quote is put there.
 func fragmentFrame(s string) string {
 	return frameTail(frameLead(strings.TrimSpace(s)))
 }
 
-// frameLead is the leading half: "… " before a lower-case first letter,
+// frameLead is the leading half: ". . . " before a lower-case first letter,
 // placed inside any opening quotation marks — the ellipsis stands for words
 // of the speech, not for narration before it.
 func frameLead(t string) string {
@@ -456,12 +477,13 @@ func frameLead(t string) string {
 		i++
 	}
 	if i < len(rs) && unicode.IsLower(rs[i]) {
-		return string(rs[:i]) + "… " + string(rs[i:])
+		return string(rs[:i]) + votdLeadEllipsis + string(rs[i:])
 	}
 	return t
 }
 
-// frameTail is the trailing half: "…" after a last letter or clause mark,
+// frameTail is the trailing half: " . . ." after a last letter or clause mark
+// (dropping trailing clause marks so ", . . ." and "; . . ." never appear),
 // placed inside any closing quotation marks.
 func frameTail(t string) string {
 	if endsOnTerminal(t) {
@@ -473,7 +495,13 @@ func frameTail(t string) string {
 		j--
 	}
 	if j >= 0 && (unicode.IsLetter(rs[j]) || strings.ContainsRune(",;:—–", rs[j])) {
-		return string(rs[:j+1]) + "…" + string(rs[j+1:])
+		end := j + 1
+		for end > 0 && strings.ContainsRune(" ,;:—–", rs[end-1]) {
+			end--
+		}
+		if end > 0 {
+			return string(rs[:end]) + votdTailEllipsis + string(rs[j+1:])
+		}
 	}
 	return t
 }
@@ -549,23 +577,47 @@ type cardRun struct {
 	Mark bool
 	Dim  bool
 	Bold bool
+	// Para marks a Break run that opens a new publisher paragraph (v.ParaStart
+	// after the passage's first verse), so a paragraph opting into paraGapEm
+	// sets paragraph air above that row.
+	Para bool
 }
 
 // runs is the passage as the panes would draw it: each verse through the same
 // redLetterRuns the reading surfaces use, so the card colours Christ's words
 // where the pane does and sets the supplied words in italic, with the divine
-// name's small capitals applied on the way. Verses of a run start on their own
-// lines, as do a verse's poem lines.
+// name's small capitals applied on the way. Prose verses in the same paragraph
+// run continuously, separated by a space; a poem verse boundary (poeticJoin)
+// or a verse's internal poem lines break onto a new row, and a publisher
+// paragraph start (v.ParaStart after the first verse) opens a new paragraph.
 func (d dayVerse) runs(versionID string, red bool) []cardRun {
 	var out []cardRun
 	for vi, v := range d.Verses {
-		for ri, r := range redLetterRuns(versionID, v, red) {
+		vRuns := redLetterRuns(versionID, v, red)
+		if len(vRuns) == 0 {
+			continue
+		}
+		paraBreak := vi > 0 && v.ParaStart
+		poemBreak := vi > 0 && !paraBreak && poeticJoin(d.Verses[vi-1].Text, v.Text)
+		if vi > 0 && !paraBreak && !poemBreak && len(out) > 0 {
+			out[len(out)-1].Text = strings.TrimRight(out[len(out)-1].Text, " ")
+			out = append(out, cardRun{Text: " "})
+		}
+		firstInVerse := true
+		for _, r := range vRuns {
 			for li, line := range strings.Split(r.Text, "\n") {
+				if firstInVerse && vi > 0 && !paraBreak && !poemBreak {
+					line = strings.TrimLeft(line, " ")
+				}
+				brk := li > 0 || (firstInVerse && (paraBreak || poemBreak))
+				para := firstInVerse && paraBreak
+				firstInVerse = false
 				out = append(out, cardRun{
 					Text:   line,
 					Red:    r.Red,
 					Italic: r.Italic,
-					Break:  li > 0 || (ri == 0 && vi > 0),
+					Break:  brk,
+					Para:   para,
 				})
 			}
 		}
@@ -579,7 +631,11 @@ func runsText(runs []cardRun) string {
 	var b strings.Builder
 	for _, r := range runs {
 		if r.Break {
-			b.WriteByte('\n')
+			if r.Para {
+				b.WriteString("\n\n")
+			} else {
+				b.WriteByte('\n')
+			}
 		}
 		b.WriteString(r.Text)
 	}
@@ -736,6 +792,14 @@ type readingParagraph struct {
 	// so a quotation mark or word part at a style or mark boundary never
 	// leaves its follower to run past the right edge (newCrossRefPassage).
 	holdFlush bool
+	// linePitchEm overrides the face's declared line box with a
+	// baseline-to-baseline pitch in ems of size (readingLinePitchEm on the
+	// verse-of-the-day card); 0 keeps the face's own box (newCrossRefPassage,
+	// whose raised UI markers use that extra headroom).
+	linePitchEm float32
+	// paraGapEm is the extra vertical air, in ems of size, added before a row
+	// opened by a Para break; 0 adds none.
+	paraGapEm float32
 }
 
 type paragraphMarkStyle struct {
@@ -785,6 +849,7 @@ type paragraphFragment struct {
 	bold        bool
 	spaceBefore bool
 	breakBefore bool
+	paraBefore  bool
 }
 
 // A space between two runs belongs to the text wherever it sits: at the end
@@ -825,12 +890,12 @@ func (p *readingParagraph) fragments() []paragraphFragment {
 	var out []paragraphFragment
 	pending := false
 	for _, r := range p.runs {
-		words := strings.Fields(r.Text)
+		words := reglueSpacedEllipsis(strings.Fields(r.Text))
 		if len(words) == 0 {
 			if r.Break {
 				// A line break separates on its own; nothing is pending
 				// across it.
-				out = append(out, paragraphFragment{breakBefore: true})
+				out = append(out, paragraphFragment{breakBefore: true, paraBefore: r.Para})
 				pending = false
 			} else if r.Text != "" {
 				pending = true // a run of nothing but space
@@ -841,12 +906,14 @@ func (p *readingParagraph) fragments() []paragraphFragment {
 		for i, w := range words {
 			space := i > 0 || leading || (i == 0 && pending)
 			brk := i == 0 && r.Break
+			para := brk && r.Para
 			if p.holdFlush && !r.Mark {
 				for j, part := range splitDashParts(w) {
 					out = append(out, paragraphFragment{
 						text: part, red: r.Red, italic: r.Italic, mark: r.Mark, dim: r.Dim, bold: r.Bold,
 						spaceBefore: j == 0 && space,
 						breakBefore: j == 0 && brk,
+						paraBefore:  j == 0 && para,
 					})
 				}
 				continue
@@ -855,6 +922,7 @@ func (p *readingParagraph) fragments() []paragraphFragment {
 				text: w, red: r.Red, italic: r.Italic, mark: r.Mark, dim: r.Dim, bold: r.Bold,
 				spaceBefore: space,
 				breakBefore: brk,
+				paraBefore:  para,
 			})
 		}
 		rs := []rune(r.Text)
@@ -878,6 +946,7 @@ type readingParagraphRenderer struct {
 	bodyBase float32
 	lift     map[*canvas.Text]float32
 	rows     [][]*canvas.Text
+	paraRows []bool
 	objs     []fyne.CanvasObject
 }
 
@@ -1001,6 +1070,7 @@ func (r *readingParagraphRenderer) wrap(width float32) {
 	}
 	r.width = width
 	r.rows = r.rows[:0]
+	r.paraRows = r.paraRows[:0]
 	r.objs = r.objs[:0]
 	r.lift = map[*canvas.Text]float32{}
 	drv := fyne.CurrentApp().Driver()
@@ -1011,15 +1081,18 @@ func (r *readingParagraphRenderer) wrap(width float32) {
 		r.spaceW = r.measure("a a", false).Width - r.measure("aa", false).Width
 	}
 	var row []*canvas.Text
+	curRowPara := false
 	x := float32(0)
 	afterMark := false
 	afterNumber := false
 	afterItalic := false
 	afterOpenQuote := false
 	afterDash := false
-	newRow := func() {
+	newRow := func(para bool) {
 		r.rows = append(r.rows, row)
+		r.paraRows = append(r.paraRows, curRowPara)
 		row = nil
+		curRowPara = para
 		x = 0
 		afterMark = false
 		afterNumber = false
@@ -1064,7 +1137,7 @@ func (r *readingParagraphRenderer) wrap(width float32) {
 	}
 	for i, f := range fragments {
 		if f.breakBefore && (len(row) > 0 || len(r.rows) > 0) {
-			newRow()
+			newRow(f.paraBefore)
 		}
 		if f.text == "" {
 			continue
@@ -1112,7 +1185,7 @@ func (r *readingParagraphRenderer) wrap(width float32) {
 			}
 		}
 		if len(row) > 0 && canBreak && x+gap+need > width {
-			newRow()
+			newRow(false)
 			gap = 0
 		}
 		t := canvas.NewText(f.text, r.fragmentColour(f))
@@ -1143,17 +1216,60 @@ func (r *readingParagraphRenderer) wrap(width float32) {
 	}
 	if len(row) > 0 || len(r.rows) == 0 {
 		r.rows = append(r.rows, row)
+		r.paraRows = append(r.paraRows, curRowPara)
 	}
+}
+
+func (r *readingParagraphRenderer) linePitch() float32 {
+	if r.p.linePitchEm > 0 {
+		return r.p.size * r.p.linePitchEm
+	}
+	return r.rowH
+}
+
+func (r *readingParagraphRenderer) paraGap() float32 {
+	if r.p.paraGapEm > 0 {
+		return r.p.size * r.p.paraGapEm
+	}
+	return 0
+}
+
+func (r *readingParagraphRenderer) totalHeight() float32 {
+	if len(r.rows) == 0 {
+		return 0
+	}
+	if r.p.linePitchEm <= 0 && r.p.paraGapEm <= 0 {
+		return float32(len(r.rows)) * r.rowH
+	}
+	pitch := r.linePitch()
+	gap := r.paraGap()
+	y := float32(0)
+	for i := range r.rows {
+		if i > 0 {
+			y += pitch
+			if i < len(r.paraRows) && r.paraRows[i] {
+				y += gap
+			}
+		}
+	}
+	return y + r.rowH
 }
 
 func (r *readingParagraphRenderer) Layout(size fyne.Size) {
 	r.wrap(size.Width)
+	pitch := r.linePitch()
+	gap := r.paraGap()
 	y := float32(0)
-	for _, row := range r.rows {
+	for i, row := range r.rows {
+		if i > 0 {
+			y += pitch
+			if i < len(r.paraRows) && r.paraRows[i] {
+				y += gap
+			}
+		}
 		for _, t := range row {
 			t.Move(fyne.NewPos(t.Position().X, y+r.lift[t]))
 		}
-		y += r.rowH
 	}
 }
 
@@ -1161,7 +1277,7 @@ func (r *readingParagraphRenderer) MinSize() fyne.Size {
 	if r.rows == nil {
 		r.wrap(r.width)
 	}
-	return fyne.NewSize(0, float32(len(r.rows))*r.rowH)
+	return fyne.NewSize(0, r.totalHeight())
 }
 
 func (r *readingParagraphRenderer) Refresh() {
@@ -1237,11 +1353,12 @@ var votdRemeasure = func(fit func()) {
 // below the passage, and the phone margin is narrowed so the card gains
 // measure rather than just losing it to padding.
 const (
-	votdCardPad      = 8  // inner side margin, beyond the surface's own paddings
-	votdCardAbove    = 8  // kicker row to passage
-	votdCardBelow    = 10 // passage to reference line
-	votdCardTop      = 4  // extra at the card's top and bottom edges
-	votdScreenMargin = 40 // the card's distance from the screen's edges, both sides together
+	votdCardPad       = 8   // inner side margin, beyond the surface's own paddings
+	votdCardAbove     = 8   // kicker row to passage
+	votdCardBelow     = 10  // passage to reference line
+	votdCardTop       = 4   // extra at the card's top and bottom edges
+	votdScreenMargin  = 40  // the card's distance from the screen's edges, both sides together
+	votdCardParaGapEm = 0.7 // air between publisher paragraphs inside a multi-paragraph passage
 )
 
 // votdCardInset is how much of the card's width its own frame takes, both
@@ -1321,6 +1438,8 @@ func showVerseOfDayCard(state *AppState, d dayVerse) {
 	body := newReadingParagraph(
 		frameAndBalance(d.runs(state.currentVersion().ID, redLetterEnabled())),
 		float32(readingGlyphPx()), pal.Text, pal.RedLetter, styledPaneFont(), cardItalicFont())
+	body.linePitchEm = float32(readingLinePitchEm)
+	body.paraGapEm = votdCardParaGapEm
 
 	ref := canvas.NewText(
 		fmt.Sprintf("%s · %s", d.reference(), state.currentVersion().Abbrev),

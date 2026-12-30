@@ -196,6 +196,13 @@ static int gMacOwnScroll = 0;
 @end
 // END MAC GEOMETRY SCROLL OWNERSHIP
 
+@interface HBReadingScrollView (BTZoom) <NSMenuItemValidation>
+- (void)btSmartMagnifyAtWindowPoint:(NSPoint)winPt animated:(BOOL)animated;
+- (void)btZoomActualSize:(id)sender;
+- (void)btZoomIn:(id)sender;
+- (void)btZoomOut:(id)sender;
+@end
+
 @interface HBReadingTextView : NSTextView
 @end
 
@@ -415,6 +422,15 @@ static int gMacOwnScroll = 0;
 }
 - (void)btNoteNext:(id)sender    { bibleTextNoteNextTapped(); }
 
+- (void)smartMagnifyWithEvent:(NSEvent *)event {
+    NSScrollView *sv = self.enclosingScrollView;
+    if ([sv isKindOfClass:[HBReadingScrollView class]]) {
+        [(HBReadingScrollView *)sv btSmartMagnifyAtWindowPoint:event.locationInWindow animated:YES];
+        return;
+    }
+    [super smartMagnifyWithEvent:event];
+}
+
 @end
 
 // gMacReporterIndent is the reporter page's FIRST-LINE INDENT in points, the
@@ -564,13 +580,300 @@ static BOOL btMacPutTextReflow(void) {
         btMacClearTextReflow();
         return NO;
     }
+    CGFloat maxX = MAX(0, gTextView.frame.size.width-gScroll.contentView.bounds.size.width);
+    CGFloat x = MIN(MAX(0, gScroll.contentView.bounds.origin.x), maxX);
     CGFloat maxY = MAX(0, gTextView.frame.size.height-gScroll.contentView.bounds.size.height);
     y = MIN(MAX(0, y+gTextView.frame.origin.y), maxY);
-    [gScroll.contentView scrollToPoint:NSMakePoint(0, y)];
+    [gScroll.contentView scrollToPoint:NSMakePoint(x, y)];
     [gScroll reflectScrolledClipView:gScroll.contentView];
     return YES;
 }
 // END MAC TEXT REFLOW ANCHOR
+
+// BEGIN MAC OPTICAL ZOOM
+static const CGFloat kBTMacMinMagnification   = 1.0;
+static const CGFloat kBTMacMaxMagnification   = 3.0;
+static const CGFloat kBTMacSmartMagnification = 1.5;
+static const CGFloat kBTMacZoomStepFactor     = 1.25;
+static const CGFloat kBTMacZoomSnapEpsilon    = 1.03;
+
+// Gated behind nextRelease (docs/NEXT.md): off in shipping builds until the
+// next major release, enabled under -tags next.
+static BOOL gMacOpticalZoomEnabled = NO;
+static void btMacEnsureZoomMenuItems(HBReadingScrollView *sv);
+static void btMacResetMagnification(NSScrollView *sv, BOOL animated);
+void btMacSetOpticalZoomEnabled(int on) {
+    BOOL want = (on != 0) ? YES : NO;
+    gMacOpticalZoomEnabled = want;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        gMacOpticalZoomEnabled = want;
+        if (gScroll == nil) return;
+        if (!want && gScroll.magnification > 1.001) {
+            btMacResetMagnification(gScroll, NO);
+        }
+        gScroll.allowsMagnification = want;
+        if (want && [gScroll isKindOfClass:[HBReadingScrollView class]]) {
+            btMacEnsureZoomMenuItems((HBReadingScrollView *)gScroll);
+        }
+    });
+}
+
+// btMacUnmagnifiedContentSize returns the scroll view's 1.0x content dimensions
+// regardless of its live magnification. Under NSScrollView optical magnification
+// sv.contentSize shrinks to frame.size / magnification; sizing or reporting the
+// text view from sv.contentSize would reflow the lines and even cross the narrow
+// phone-layout breakpoint during a pinch.
+static NSSize btMacUnmagnifiedContentSize(NSScrollView *sv) {
+    if (sv == nil) return NSZeroSize;
+    Class vScroller = sv.hasVerticalScroller
+        ? (sv.verticalScroller != nil ? [sv.verticalScroller class] : [NSScroller class])
+        : nil;
+    return [NSScrollView contentSizeForFrameSize:sv.frame.size
+                         horizontalScrollerClass:nil
+                           verticalScrollerClass:vScroller
+                                      borderType:sv.borderType
+                                     controlSize:NSControlSizeRegular
+                                   scrollerStyle:sv.scrollerStyle];
+}
+
+static void btMacSyncDocumentSize(NSScrollView *sv, NSTextView *tv) {
+    if (sv == nil || tv == nil) return;
+    NSSize cs = btMacUnmagnifiedContentSize(sv);
+    if (cs.width <= 0 || cs.height <= 0) return;
+    tv.minSize = cs;
+    tv.textContainer.containerSize = NSMakeSize(cs.width, CGFLOAT_MAX);
+    NSRect tf = tv.frame;
+    BOOL changed = NO;
+    if (fabs(tf.size.width - cs.width) >= 0.5) {
+        tf.size.width = cs.width;
+        changed = YES;
+    }
+    if (tf.size.height < cs.height) {
+        tf.size.height = cs.height;
+        changed = YES;
+    }
+    if (changed) {
+        [tv setFrame:tf];
+    }
+}
+
+static CGFloat btMacClipScrollX(void) {
+    if (gScroll == nil || gTextView == nil || gScroll.magnification <= 1.001) return 0;
+    CGFloat maxX = gTextView.frame.size.width - gScroll.contentView.bounds.size.width;
+    if (maxX <= 0) return 0;
+    CGFloat curX = gScroll.contentView.bounds.origin.x;
+    if (curX < 0) return 0;
+    if (curX > maxX) return maxX;
+    return curX;
+}
+
+static void btMacAfterMagnificationChanged(NSScrollView *sv) {
+    if (sv == nil) return;
+    NSTextView *tv = [sv.documentView isKindOfClass:[NSTextView class]] ? (NSTextView *)sv.documentView : nil;
+    btMacSyncDocumentSize(sv, tv);
+    BOOL zoomed = sv.magnification > 1.001;
+    if (sv.hasHorizontalScroller != zoomed) {
+        sv.hasHorizontalScroller = zoomed;
+    }
+    if (!zoomed && sv.contentView.bounds.origin.x != 0) {
+        [sv.contentView scrollToPoint:NSMakePoint(0, sv.contentView.bounds.origin.y)];
+        [sv reflectScrolledClipView:sv.contentView];
+    }
+}
+
+static void btMacSetZoom(NSScrollView *sv, CGFloat target, NSPoint center, BOOL animated) {
+    if (sv == nil) return;
+    if (target < kBTMacMinMagnification || target < kBTMacZoomSnapEpsilon) target = kBTMacMinMagnification;
+    if (target > kBTMacMaxMagnification) target = kBTMacMaxMagnification;
+    if (fabs(sv.magnification - target) <= 0.0005) {
+        if (target <= 1.001) btMacAfterMagnificationChanged(sv);
+        return;
+    }
+    NSTextView *tv = [sv.documentView isKindOfClass:[NSTextView class]] ? (NSTextView *)sv.documentView : nil;
+    btMacSyncDocumentSize(sv, tv);
+    if (animated) {
+        [NSAnimationContext runAnimationGroup:^(NSAnimationContext *ctx) {
+            ctx.duration = 0.18;
+            ctx.allowsImplicitAnimation = YES;
+            [sv setMagnification:target centeredAtPoint:center];
+        } completionHandler:^{
+            gMacOwnScroll++;
+            @try { btMacAfterMagnificationChanged(sv); }
+            @finally { gMacOwnScroll--; }
+        }];
+        return;
+    }
+    [sv setMagnification:target centeredAtPoint:center];
+}
+
+static NSPoint btMacDefaultZoomCenter(NSScrollView *sv) {
+    NSRect cb = sv.contentView.bounds;
+    NSTextView *tv = [sv.documentView isKindOfClass:[NSTextView class]] ? (NSTextView *)sv.documentView : nil;
+    CGFloat cx = (sv.magnification <= 1.001 && tv != nil && tv.bounds.size.width > 0)
+        ? NSMidX(tv.bounds)
+        : NSMidX(cb);
+    return NSMakePoint(cx, NSMidY(cb));
+}
+
+static void btMacStepMagnification(NSScrollView *sv, CGFloat factor) {
+    if (sv == nil) return;
+    CGFloat target = sv.magnification * factor;
+    btMacSetZoom(sv, target, btMacDefaultZoomCenter(sv), NO);
+}
+
+static void btMacResetMagnification(NSScrollView *sv, BOOL animated) {
+    if (sv == nil) return;
+    NSRect cb = sv.contentView.bounds;
+    btMacSetZoom(sv, kBTMacMinMagnification, NSMakePoint(NSMidX(cb), NSMidY(cb)), animated);
+}
+
+@implementation HBReadingScrollView (BTZoom)
+
+- (void)setMagnification:(CGFloat)magnification {
+    gMacOwnScroll++;
+    @try {
+        [super setMagnification:magnification];
+        btMacAfterMagnificationChanged(self);
+    } @finally {
+        gMacOwnScroll--;
+    }
+}
+
+- (void)setMagnification:(CGFloat)magnification centeredAtPoint:(NSPoint)point {
+    gMacOwnScroll++;
+    @try {
+        [super setMagnification:magnification centeredAtPoint:point];
+        btMacAfterMagnificationChanged(self);
+    } @finally {
+        gMacOwnScroll--;
+    }
+}
+
+- (void)btSmartMagnifyAtWindowPoint:(NSPoint)winPt animated:(BOOL)animated {
+    if (!gMacOpticalZoomEnabled || self.hidden || gReadingSuppressed || self.documentView == nil) return;
+    if (self.magnification > 1.001) {
+        btMacResetMagnification(self, animated);
+        return;
+    }
+    NSPoint clipPt = [self.contentView convertPoint:winPt fromView:nil];
+    NSTextView *tv = [self.documentView isKindOfClass:[NSTextView class]] ? (NSTextView *)self.documentView : nil;
+    CGFloat cx = (tv != nil && tv.bounds.size.width > 0) ? NSMidX(tv.bounds) : clipPt.x;
+    btMacSetZoom(self, kBTMacSmartMagnification, NSMakePoint(cx, clipPt.y), animated);
+}
+
+- (void)smartMagnifyWithEvent:(NSEvent *)event {
+    if (!gMacOpticalZoomEnabled) {
+        [super smartMagnifyWithEvent:event];
+        return;
+    }
+    [self btSmartMagnifyAtWindowPoint:event.locationInWindow animated:YES];
+}
+
+- (BOOL)performKeyEquivalent:(NSEvent *)event {
+    if (gMacOpticalZoomEnabled && !self.hidden && !gReadingSuppressed && self.documentView != nil) {
+        NSEventModifierFlags mods = event.modifierFlags & NSEventModifierFlagDeviceIndependentFlagsMask;
+        NSEventModifierFlags nonShift = mods & ~NSEventModifierFlagShift;
+        if (nonShift == NSEventModifierFlagCommand) {
+            NSString *ch = event.charactersIgnoringModifiers;
+            if ((mods & NSEventModifierFlagShift) == 0 && [ch isEqualToString:@"0"]) {
+                btMacResetMagnification(self, NO);
+                return YES;
+            }
+            if ([ch isEqualToString:@"="] || [ch isEqualToString:@"+"]) {
+                btMacStepMagnification(self, kBTMacZoomStepFactor);
+                return YES;
+            }
+            if ((mods & NSEventModifierFlagShift) == 0 && [ch isEqualToString:@"-"]) {
+                btMacStepMagnification(self, 1.0 / kBTMacZoomStepFactor);
+                return YES;
+            }
+        }
+    }
+    return [super performKeyEquivalent:event];
+}
+
+- (void)btZoomActualSize:(id)sender {
+    if (!gMacOpticalZoomEnabled || self.hidden || gReadingSuppressed) return;
+    btMacResetMagnification(self, NO);
+}
+
+- (void)btZoomIn:(id)sender {
+    if (!gMacOpticalZoomEnabled || self.hidden || gReadingSuppressed) return;
+    btMacStepMagnification(self, kBTMacZoomStepFactor);
+}
+
+- (void)btZoomOut:(id)sender {
+    if (!gMacOpticalZoomEnabled || self.hidden || gReadingSuppressed) return;
+    btMacStepMagnification(self, 1.0 / kBTMacZoomStepFactor);
+}
+
+- (BOOL)validateMenuItem:(NSMenuItem *)menuItem {
+    if (!gMacOpticalZoomEnabled || self.hidden || gReadingSuppressed || self.documentView == nil) return NO;
+    SEL action = menuItem.action;
+    if (action == @selector(btZoomActualSize:) || action == @selector(btZoomOut:)) {
+        return self.magnification > 1.001;
+    }
+    if (action == @selector(btZoomIn:)) {
+        return self.magnification < (kBTMacMaxMagnification - 0.001);
+    }
+    return YES;
+}
+
+@end
+
+static void btMacEnsureZoomMenuItems(HBReadingScrollView *sv) {
+    if (sv == nil || NSApp == nil || NSApp.mainMenu == nil) return;
+    NSMenu *main = NSApp.mainMenu;
+    NSMenu *viewMenu = nil;
+    NSInteger windowIdx = -1;
+    for (NSInteger i = 0; i < main.numberOfItems; i++) {
+        NSMenuItem *it = [main itemAtIndex:i];
+        NSString *t = it.submenu != nil ? it.submenu.title : it.title;
+        if ([t isEqualToString:@"View"]) {
+            viewMenu = it.submenu;
+            break;
+        }
+        if ([t isEqualToString:@"Window"] && windowIdx < 0) {
+            windowIdx = i;
+        }
+    }
+    if (viewMenu == nil) {
+        viewMenu = [[NSMenu alloc] initWithTitle:@"View"];
+        NSMenuItem *top = [[NSMenuItem alloc] initWithTitle:@"View" action:nil keyEquivalent:@""];
+        top.submenu = viewMenu;
+        if (windowIdx >= 0) [main insertItem:top atIndex:windowIdx];
+        else [main addItem:top];
+    }
+    for (NSMenuItem *it in viewMenu.itemArray) {
+        if (it.action == @selector(btZoomActualSize:)) {
+            it.target = sv;
+            for (NSMenuItem *other in viewMenu.itemArray) {
+                if (other.action == @selector(btZoomIn:) || other.action == @selector(btZoomOut:)) {
+                    other.target = sv;
+                }
+            }
+            return;
+        }
+    }
+    if (viewMenu.numberOfItems > 0) {
+        [viewMenu addItem:[NSMenuItem separatorItem]];
+    }
+    NSMenuItem *actual = [[NSMenuItem alloc] initWithTitle:@"Actual Size" action:@selector(btZoomActualSize:) keyEquivalent:@"0"];
+    actual.keyEquivalentModifierMask = NSEventModifierFlagCommand;
+    actual.target = sv;
+    [viewMenu addItem:actual];
+
+    NSMenuItem *zin = [[NSMenuItem alloc] initWithTitle:@"Zoom In" action:@selector(btZoomIn:) keyEquivalent:@"+"];
+    zin.keyEquivalentModifierMask = NSEventModifierFlagCommand;
+    zin.target = sv;
+    [viewMenu addItem:zin];
+
+    NSMenuItem *zout = [[NSMenuItem alloc] initWithTitle:@"Zoom Out" action:@selector(btZoomOut:) keyEquivalent:@"-"];
+    zout.keyEquivalentModifierMask = NSEventModifierFlagCommand;
+    zout.target = sv;
+    [viewMenu addItem:zout];
+}
+// END MAC OPTICAL ZOOM
 
 // --- Reading-position restore -------------------------------------------------
 // A one-shot scroll target applied when reopening into the last-read chapter
@@ -1674,7 +1977,7 @@ void bibleTextMacHighlightVerse(int verse, int follow) {
             CGFloat y = vTop - vis.size.height * 0.30;
             if (y < 0) y = 0;
             gReadAlongOwnScroll = YES;   // our scroll — not the reader taking over
-            [gTextView scrollPoint:NSMakePoint(0, y)];
+            [gTextView scrollPoint:NSMakePoint(btMacClipScrollX(), y)];
             gReadAlongOwnScroll = NO;
             // Not the reader's scroll, but the reader has been carried: a
             // restore re-applied after this would drag them back from where
@@ -1741,7 +2044,7 @@ static BOOL btMacScrollToHighlight(void) {
     // never to nothing.
     if (gMacNoteArrival == kMacArriveBand && noteY >= 0) y = noteY - kMacNoteLead;
     if (y < 0) y = 0;
-    [[gScroll contentView] scrollToPoint:NSMakePoint(0, y)];
+    [[gScroll contentView] scrollToPoint:NSMakePoint(btMacClipScrollX(), y)];
     [gScroll reflectScrolledClipView:gScroll.contentView];
     return YES;
 }
@@ -1865,7 +2168,7 @@ static void btMacScrollTVLatched(BOOL pinTop) {
                                 "want=%.1f maxY=%.1f -> y=%.1f (frame.h=%.1f clip.h=%.1f)\n",
                     (long)gMacRestoreVerse, gMacRestoreDelta, gMacRestoreFrac, insetH, want, maxY, y,
                     gTextView.frame.size.height, gScroll.contentView.bounds.size.height);
-            [[gScroll contentView] scrollToPoint:NSMakePoint(0, y)];
+            [[gScroll contentView] scrollToPoint:NSMakePoint(btMacClipScrollX(), y)];
             [gScroll reflectScrolledClipView:gScroll.contentView];
             return;
         }
@@ -1879,8 +2182,9 @@ static void btMacScrollTVLatched(BOOL pinTop) {
         return;
     }
     if (getenv("BT_SCROLL_DEBUG")) fprintf(stderr, "[scroll] mac: pinned to TOP\n");
+    CGFloat keepX = btMacClipScrollX();
     [gTextView scrollRangeToVisible:NSMakeRange(0, 0)];
-    [[gScroll contentView] scrollToPoint:NSZeroPoint];
+    [[gScroll contentView] scrollToPoint:NSMakePoint(keepX, 0)];
     [gScroll reflectScrolledClipView:gScroll.contentView];
 }
 
@@ -1905,6 +2209,8 @@ static BOOL btMacReadingOriginMoved(NSClipView *clip, NSRect *lastBounds) {
     return moved && !resized;
 }
 
+static BOOL btMacApplyInsets(CGFloat w);
+
 // Ensure the scroll view + text view exist and are parented to the current
 // window's content view.
 static void bibleTextMacEnsureTV(void) {
@@ -1913,14 +2219,17 @@ static void bibleTextMacEnsureTV(void) {
         if (win == nil || win.contentView == nil) return;
 
         if (gScroll == nil) {
-            NSScrollView *sv = [[HBReadingScrollView alloc] initWithFrame:NSMakeRect(0, 0, 200, 200)];
+            HBReadingScrollView *sv = [[HBReadingScrollView alloc] initWithFrame:NSMakeRect(0, 0, 200, 200)];
             sv.borderType = NSNoBorder;
             sv.hasVerticalScroller = YES;
             sv.hasHorizontalScroller = NO;
             sv.autohidesScrollers = YES;
             sv.drawsBackground = NO;
+            sv.allowsMagnification = gMacOpticalZoomEnabled;
+            sv.minMagnification = kBTMacMinMagnification;
+            sv.maxMagnification = kBTMacMaxMagnification;
 
-            NSSize contentSize = [sv contentSize];
+            NSSize contentSize = btMacUnmagnifiedContentSize(sv);
             HBReadingTextView *tv = [[HBReadingTextView alloc] initWithFrame:NSMakeRect(0, 0, contentSize.width, contentSize.height)];
             if (gMacLayoutWatcher == nil) gMacLayoutWatcher = [HBLayoutWatcher new];
             tv.layoutManager.delegate = gMacLayoutWatcher;
@@ -1929,16 +2238,41 @@ static void bibleTextMacEnsureTV(void) {
             tv.richText = YES;
             tv.drawsBackground = NO;
             tv.textContainerInset = NSMakeSize(16, 14);
-            tv.minSize = NSMakeSize(0, 0);
+            tv.minSize = contentSize;
             tv.maxSize = NSMakeSize(CGFLOAT_MAX, CGFLOAT_MAX);
             tv.verticallyResizable = YES;
             tv.horizontallyResizable = NO;
-            tv.autoresizingMask = NSViewWidthSizable;
+            tv.autoresizingMask = NSViewNotSizable;
             tv.textContainer.containerSize = NSMakeSize(contentSize.width, CGFLOAT_MAX);
             tv.textContainer.widthTracksTextView = YES;
 
             sv.documentView = tv;
             sv.hidden = YES;
+
+            [[NSNotificationCenter defaultCenter]
+                addObserverForName:NSScrollViewDidEndLiveMagnifyNotification
+                            object:sv queue:nil usingBlock:^(NSNotification *n) {
+                if (sv.magnification < kBTMacZoomSnapEpsilon && sv.magnification > 1.0005) {
+                    btMacResetMagnification(sv, NO);
+                } else {
+                    gMacOwnScroll++;
+                    @try { btMacAfterMagnificationChanged(sv); }
+                    @finally { gMacOwnScroll--; }
+                }
+            }];
+            [[NSNotificationCenter defaultCenter]
+                addObserverForName:NSPreferredScrollerStyleDidChangeNotification
+                            object:nil queue:nil usingBlock:^(NSNotification *n) {
+                if (gScroll == nil || gTextView == nil) return;
+                gMacOwnScroll++;
+                @try {
+                    btMacSyncDocumentSize(gScroll, gTextView);
+                    CGFloat uw = btMacUnmagnifiedContentSize(gScroll).width;
+                    if (btMacApplyInsets(uw)) { btMacRefreshNote(); btMacPutTextReflow(); }
+                } @finally {
+                    gMacOwnScroll--;
+                }
+            }];
 
             // Any scroll moves the clip view's bounds. Our own follow-scroll raises
             // gReadAlongOwnScroll around its scrollPoint call, so a bounds change
@@ -1946,7 +2280,16 @@ static void bibleTextMacEnsureTV(void) {
             // (trackpad, mouse wheel, scroller drag — the live-scroll notification
             // alone misses discrete wheel events).
             sv.contentView.postsBoundsChangedNotifications = YES;
+            sv.contentView.postsFrameChangedNotifications = YES;
             __block NSRect lastClipBounds = sv.contentView.bounds;
+            [[NSNotificationCenter defaultCenter]
+                addObserverForName:NSViewFrameDidChangeNotification
+                            object:sv.contentView queue:nil usingBlock:^(NSNotification *n) {
+                lastClipBounds.size = sv.contentView.bounds.size;
+                if (gMacOwnScroll > 0) {
+                    lastClipBounds.origin = sv.contentView.bounds.origin;
+                }
+            }];
             [[NSNotificationCenter defaultCenter]
                 addObserverForName:NSViewBoundsDidChangeNotification
                             object:sv.contentView queue:nil usingBlock:^(NSNotification *n) {
@@ -1962,6 +2305,7 @@ static void bibleTextMacEnsureTV(void) {
 
             gScroll = sv;
             gTextView = tv;
+            if (gMacOpticalZoomEnabled) btMacEnsureZoomMenuItems(sv);
         }
         if (gScroll.superview != win.contentView) {
             [gScroll removeFromSuperview];
@@ -2380,7 +2724,7 @@ void bibleTextMacSetReadingSideMin(double s) {
         if (gScroll != nil && fabs(gMacReadingSideMin-(CGFloat)s) >= 0.5 &&
             gMacNoteArrival == kMacArriveNothing && (!gMacHasRestore || gMacTextReflowAnchor.valid)) btMacKeepTextReflow();
         gMacReadingSideMin = (CGFloat)s;
-        if (gScroll != nil && btMacApplyInsets(gScroll.contentSize.width)) { btMacRefreshNote(); btMacPutTextReflow(); }
+        if (gScroll != nil && btMacApplyInsets(btMacUnmagnifiedContentSize(gScroll).width)) { btMacRefreshNote(); btMacPutTextReflow(); }
         gMacOwnScroll--;
     });
 }
@@ -2391,7 +2735,7 @@ void bibleTextMacSetReadingMeasure(double m) {
         if (gScroll != nil && fabs(gMacReadingMeasure-(CGFloat)m) >= 0.5 &&
             gMacNoteArrival == kMacArriveNothing && (!gMacHasRestore || gMacTextReflowAnchor.valid)) btMacKeepTextReflow();
         gMacReadingMeasure = (CGFloat)m;
-        if (gScroll != nil && btMacApplyInsets(gScroll.contentSize.width)) { btMacRefreshNote(); btMacPutTextReflow(); }
+        if (gScroll != nil && btMacApplyInsets(btMacUnmagnifiedContentSize(gScroll).width)) { btMacRefreshNote(); btMacPutTextReflow(); }
         gMacOwnScroll--;
     });
 }
@@ -3671,7 +4015,7 @@ static void btMacPutTopOfView(NSInteger verse, CGFloat delta) {
     if (maxY < 0) maxY = 0;
     if (y > maxY) y = maxY;
     if (y < 0) y = 0;
-    [[gScroll contentView] scrollToPoint:NSMakePoint(0, y)];
+    [[gScroll contentView] scrollToPoint:NSMakePoint(btMacClipScrollX(), y)];
     [gScroll reflectScrolledClipView:gScroll.contentView];
 }
 
@@ -3695,6 +4039,7 @@ static void btMacApplyFrame(double x, double y, double w, double h) {
     // at the top and how far into it the top stands are read before and put
     // back after; a restore or an arrival re-asserted below still places
     // over them.
+    CGFloat keepX = btMacClipScrollX();
     NSInteger keepVerse = 0;
     CGFloat keepDelta = 0;
     if (changed && fabs(r.size.width - gScroll.frame.size.width) >= 0.5) {
@@ -3702,12 +4047,14 @@ static void btMacApplyFrame(double x, double y, double w, double h) {
         if (gMacNoteArrival == kMacArriveNothing && (!gMacHasRestore || gMacTextReflowAnchor.valid)) btMacKeepTextReflow();
     }
     gScroll.frame = r;
-    BOOL insetChanged = btMacApplyInsets(gScroll.contentSize.width); // recentre the reporter column at the new width
-    // The width the text has — the scroll view's content, a legacy scroller
-    // already taken off — chooses the page (reading_page_width.go).
+    btMacSyncDocumentSize(gScroll, gTextView);
+    CGFloat unmagnifiedW = btMacUnmagnifiedContentSize(gScroll).width;
+    BOOL insetChanged = btMacApplyInsets(unmagnifiedW); // recentre the reporter column at the new unmagnified width
+    // The width the text has — the scroll view's unmagnified content, a legacy
+    // scroller already taken off — chooses the page (reading_page_width.go).
     static CGFloat gMacReportedWidth = 0;
-    if (fabs(gScroll.contentSize.width - gMacReportedWidth) >= 0.5) {
-        gMacReportedWidth = gScroll.contentSize.width;
+    if (fabs(unmagnifiedW - gMacReportedWidth) >= 0.5) {
+        gMacReportedWidth = unmagnifiedW;
         btMacReadingWidthChanged((double)gMacReportedWidth);
     }
     btMacLayoutFollowBtn(); // the pill floats relative to the pane's bottom edge
@@ -3717,6 +4064,14 @@ static void btMacApplyFrame(double x, double y, double w, double h) {
     // sized for it, which is the gap the reconcile in btMacLayoutNote exists
     // to close.
     if (changed || insetChanged) btMacRefreshNote();
+    if (gScroll.magnification > 1.001 && gTextView != nil) {
+        CGFloat maxX = MAX(0, gTextView.frame.size.width - gScroll.contentView.bounds.size.width);
+        CGFloat wantX = MIN(MAX(0, keepX), maxX);
+        if (fabs(gScroll.contentView.bounds.origin.x - wantX) >= 0.5) {
+            [gScroll.contentView scrollToPoint:NSMakePoint(wantX, gScroll.contentView.bounds.origin.y)];
+            [gScroll reflectScrolledClipView:gScroll.contentView];
+        }
+    }
     if (!btMacPutTextReflow() && keepVerse > 0) btMacPutTopOfView(keepVerse, keepDelta);
     // SetHTML may have scrolled to the highlighted verse / restore target
     // while the overlay was still at its initial width; once the real frame
@@ -4170,7 +4525,20 @@ func syncNativeAIMenu(state *AppState) {
 // the combined lastPushedChapterFP is Android's alone now.
 var lastPushedBookChapter string
 
+func macOpticalZoomEnabled() bool {
+	return nextRelease
+}
+
+func syncNativeOpticalZoom() {
+	if macOpticalZoomEnabled() {
+		C.btMacSetOpticalZoomEnabled(1)
+	} else {
+		C.btMacSetOpticalZoomEnabled(0)
+	}
+}
+
 func newMacReadingHost(state *AppState, verses []Verse) *macReadingHost {
+	syncNativeOpticalZoom()
 	// Keep the contextual menu's note verb in step with the setting.
 	on := C.int(0)
 	if notesFeatureOn(state) {

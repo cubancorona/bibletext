@@ -851,6 +851,144 @@ func TestTheRememberedTranslationIsPromisedWhatTheAppDoes(t *testing.T) {
 	}
 }
 
+// TestTappingTheSubstitutedTranslationAcceptsItPersistently verifies the
+// "Accepting a substitution" decision (docs/VERSION_STATES.md): while a
+// fallback translation (or one an arrival later brought) is shown in place of
+// a remembered licensed translation, closing the picker or receiving a shared
+// link to the shown translation leaves the remembered choice intact, whereas
+// tapping the shown translation's checked row in the picker spends the record,
+// retires the substitution notice, preserves the open chapter's scroll anchor,
+// and saves the shown translation as the reader's persistent choice across the
+// next launch — even when the licensed translation is openable again.
+func TestTappingTheSubstitutedTranslationAcceptsItPersistently(t *testing.T) {
+	app := test.NewApp()
+	defer app.Quit()
+	nk, ok := versionByID("nkjv")
+	if !ok {
+		t.Skip("nkjv not registered")
+	}
+	def, _ := versionByID(defaultVersionID)
+	other, ok := versionByID("bsb")
+	if !ok {
+		t.Skip("bsb not registered")
+	}
+	t.Setenv("BIBLETEXT_CACHE_PATH", filepath.Join(t.TempDir(), cacheFileName))
+	t.Setenv("BIBLE_API_KEY", "accept-sub-key")
+	t.Setenv("BIBLETEXT_LICENSE_NKJV", "1")
+	t.Setenv("BIBLETEXT_PROVIDER_ID_NKJV", "test-provider-id")
+
+	prevCapture := captureAnchorFn
+	captureAnchorFn = func() (int, float64, float64, bool) { return 0, 0, 0, false }
+	t.Cleanup(func() { captureAnchorFn = prevCapture })
+
+	base := fullValidBible()
+	st := &AppState{
+		Bible:            base,
+		CurrentVersion:   def.ID,
+		currentMode:      modeReal,
+		loadedVersions:   map[string]*BibleData{def.ID: base, other.ID: base},
+		loadPhase:        loadReady,
+		CurrentBook:      "John",
+		CurrentChapter:   1,
+		preferredVersion: nk.ID,
+	}
+	// Seed Preferences with the fallback state and a mid-chapter scroll anchor
+	// (still naming nk.ID via preferredVersion, as launch/scroll flush writes).
+	initial := snapshotReadingState(st, 14, 0.35, 0.5, 0, 0)
+	if initial.Version != nk.ID {
+		t.Fatalf("control: before accepting fallback, snapshot must name %s; got %q", nk.ID, initial.Version)
+	}
+	writeReadingStateSeq(appPrefs(), initial, readingStateSeq.Add(1))
+
+	win := app.NewWindow("accept substitution")
+	defer win.Close()
+	st.window = win
+
+	// 1. Opening the picker and tapping Close must NOT spend preferredVersion.
+	showVersionPicker(st)
+	popup, ok := win.Canvas().Overlays().Top().(*widget.PopUp)
+	if !ok {
+		t.Fatalf("control: picker did not open; top overlay %T", win.Canvas().Overlays().Top())
+	}
+	var closeBtn *widget.Button
+	walkTree(popup, func(n fyne.CanvasObject) {
+		if b, ok := n.(*widget.Button); ok && b.Text == "Close" {
+			closeBtn = b
+		}
+	})
+	if closeBtn == nil {
+		t.Fatal("control: picker has no Close button")
+	}
+	closeBtn.Tapped(&fyne.PointEvent{})
+	if st.preferredVersion != nk.ID {
+		t.Fatalf("tapping Close spent preferredVersion: got %q, want %q", st.preferredVersion, nk.ID)
+	}
+
+	// 2. An arrival naming the already-shown translation (byArrival) must NOT spend preferredVersion (D13).
+	applyShareTarget(st, ShareTarget{VersionID: def.ID, Book: "John", Chapter: 1, VerseLo: 14, VerseHi: 14})
+	if st.preferredVersion != nk.ID {
+		t.Fatalf("an arrival in %s spent preferredVersion: got %q, want %q", def.ID, st.preferredVersion, nk.ID)
+	}
+	// Restore the mid-chapter scroll anchor after applyShareTarget's navigation save.
+	writeReadingStateSeq(appPrefs(), snapshotReadingState(st, 14, 0.35, 0.5, 0, 0), readingStateSeq.Add(1))
+
+	// 3. Reopening the picker and tapping the checked WEB row accepts WEB persistently.
+	showVersionPicker(st)
+	popup, ok = win.Canvas().Overlays().Top().(*widget.PopUp)
+	if !ok {
+		t.Fatalf("control: picker did not reopen; top overlay %T", win.Canvas().Overlays().Top())
+	}
+	var webRow *tapBox
+	walkTree(popup, func(n fyne.CanvasObject) {
+		if tb, ok := n.(*tapBox); ok && webRow == nil && treeHasText(tb, def.Name+"  ("+def.Abbrev+")") {
+			webRow = tb
+		}
+	})
+	if webRow == nil {
+		t.Fatalf("control: picker has no tappable row for %s", def.ID)
+	}
+	webRow.Tapped(&fyne.PointEvent{})
+
+	if st.CurrentVersion != def.ID || st.preferredVersion != "" || fullPendingNotice(st) != "" {
+		t.Fatalf("tapping checked %s row did not accept substitution: current=%q preferred=%q notice=%q",
+			def.ID, st.CurrentVersion, st.preferredVersion, fullPendingNotice(st))
+	}
+	persisted, had := readReadingState(appPrefs())
+	if !had || persisted.Version != def.ID {
+		t.Fatalf("accepting %s did not persist Version=%q immediately: had=%v saved=%+v", def.ID, def.ID, had, persisted)
+	}
+	if persisted.AnchorVerse != 14 || persisted.AnchorDelta != 0.35 || persisted.ScrollFrac != 0.5 {
+		t.Fatalf("accepting %s lost the chapter's scroll anchor: got (%d, %v, %v), want (14, 0.35, 0.5)",
+			def.ID, persisted.AnchorVerse, persisted.AnchorDelta, persisted.ScrollFrac)
+	}
+
+	// 4. Next launch with NKJV online & openable (fateLoads) must stay on WEB!
+	if obs := launchCell(t, persisted, savedDefault, fateLoads); obs.onScreen != def.ID || obs.persists != def.ID || obs.told {
+		t.Fatalf("next launch after accepting %s did not keep %s: %+v", def.ID, def.ID, obs)
+	}
+
+	// 5. Also works when an arrival moved the screen to BSB while NKJV stayed remembered,
+	// and when keyRemovedVersion was set: tapping the checked row retires both cleanly.
+	st.preferredVersion = nk.ID
+	applyShareTarget(st, ShareTarget{VersionID: other.ID, Book: "John", Chapter: 1})
+	if st.CurrentVersion != other.ID || st.preferredVersion != nk.ID {
+		t.Fatalf("control: arrival must show %s while remembering %s; got current=%q preferred=%q",
+			other.ID, nk.ID, st.CurrentVersion, st.preferredVersion)
+	}
+	switchVersionInteractive(st, other.ID, byReader)
+	if st.preferredVersion != "" || fullPendingNotice(st) != "" {
+		t.Fatalf("tapping checked %s row after arrival did not spend preferredVersion: preferred=%q notice=%q",
+			other.ID, st.preferredVersion, fullPendingNotice(st))
+	}
+
+	st.CurrentVersion = def.ID
+	st.keyRemovedVersion = nk.ID
+	switchVersionInteractive(st, def.ID, byReader)
+	if st.keyRemovedVersion != "" {
+		t.Fatalf("tapping checked %s row did not spend keyRemovedVersion: got %q", def.ID, st.keyRemovedVersion)
+	}
+}
+
 // TestARememberedTranslationSurvivesAPlaceItsCanonLacks is D22's guard. The
 // remembered translation survives an arrival (D13) and is what the save
 // writes (D18), beside wherever the arrival took the reader — which can be a

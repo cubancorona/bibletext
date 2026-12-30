@@ -340,7 +340,7 @@ func chapterPreview(verses []bibletext.Verse) string {
 			}
 			s = s[:cut]
 		}
-		s += "…"
+		s = strings.TrimRight(s, " ,;:—–") + " . . ."
 	}
 	return s
 }

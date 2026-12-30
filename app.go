@@ -159,6 +159,7 @@ func StartBackgroundLoad(myApp fyne.App, window fyne.Window, state *AppState) {
 	// load this starts. Synchronous, so nothing on the goroutine below or the
 	// UI goroutine can read time.Local before it is right. See timezone.go.
 	refreshLocalTimeZone()
+	installVOTDNotificationsAtLaunch()
 	go func() {
 		// Licensed translations whose licence configuration is gone must not
 		// keep their on-device copies (the removal obligation that comes with
@@ -218,6 +219,8 @@ func StartBackgroundLoad(myApp fyne.App, window fyne.Window, state *AppState) {
 			// the iOS native overlay and armPendingRestore re-arms the saved
 			// scroll position on the freshly-built reading view.
 			rebuildWindow(state)
+			consumePendingVOTDNotification(state)
+			syncVOTDNotifications(state)
 			devDiagnosticEvent("load_ui_ready", devDiagnosticSince(loadStarted))
 			// Dev builds only: open a sheet named by BIBLETEXT_DEV_OPEN so it can
 			// be screenshotted in the simulator, which has no tap command. No-op
@@ -677,7 +680,10 @@ func InstallReadingStateFlush(myApp fyne.App, window fyne.Window, state *AppStat
 		devDiagnosticEvent("foreground")
 		foregroundOverlayRecovery(state)
 		devDiagnosticEvent("foreground_enter_done", devDiagnosticSince(started))
-		fyne.Do(func() { triggerFullDownload(state) })
+		fyne.Do(func() {
+			triggerFullDownload(state)
+			syncVOTDNotifications(state)
+		})
 	})
 	if window != nil && !fyne.CurrentDevice().IsMobile() {
 		// Desktop: the window-close button bypasses the lifecycle "stopped" hook

@@ -5,6 +5,7 @@ import (
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/canvas"
+	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/driver/desktop"
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
@@ -274,3 +275,98 @@ func (rr *settingsPickerRowRenderer) Refresh() {
 
 func (rr *settingsPickerRowRenderer) Objects() []fyne.CanvasObject { return rr.objects }
 func (rr *settingsPickerRowRenderer) Destroy()                     {}
+
+// showSettingsChoicePicker opens the standard 44pt modal choice sheet over Settings.
+func showSettingsChoicePicker(
+	state *AppState,
+	cnv fyne.Canvas,
+	pal palette,
+	name string,
+	choices func() []string,
+	current func() string,
+	choose func(string),
+) *widget.PopUp {
+	const rowHeight = 44
+	var pickerPop *widget.PopUp
+	closePicker := func() {
+		if pickerPop != nil {
+			pickerPop.Hide()
+			pickerPop = nil
+		}
+	}
+	list := widget.NewList(
+		func() int { return len(choices()) },
+		func() fyne.CanvasObject {
+			l := canvas.NewText("", pal.Text)
+			l.TextSize = 14
+			check := widget.NewIcon(theme.NewPrimaryThemedResource(theme.ConfirmIcon()))
+			check.Hide()
+			textCell := container.New(&pickerItemTextLayout{text: l, check: check}, l)
+			row := container.NewBorder(nil, nil, nil, container.NewCenter(check), textCell)
+			return container.NewPadded(row, spacer(rowHeight-2*theme.Padding()))
+		},
+		func(i widget.ListItemID, o fyne.CanvasObject) {
+			items := choices()
+			if i < 0 || i >= len(items) {
+				return
+			}
+			row := o.(*fyne.Container).Objects[0].(*fyne.Container)
+			textCell := row.Objects[0].(*fyne.Container)
+			lay := textCell.Layout.(*pickerItemTextLayout)
+			l := textCell.Objects[0].(*canvas.Text)
+			check := row.Objects[1].(*fyne.Container).Objects[0].(*widget.Icon)
+			lay.full = items[i]
+			if items[i] == current() {
+				l.Color = pal.Accent
+				l.TextStyle = fyne.TextStyle{Bold: true}
+				check.Show()
+			} else {
+				l.Color = pal.Text
+				l.TextStyle = fyne.TextStyle{}
+				check.Hide()
+			}
+			lay.Layout(textCell.Objects, textCell.Size())
+			l.Refresh()
+			row.Refresh()
+		})
+	list.OnSelected = func(i widget.ListItemID) {
+		items := choices()
+		if i < 0 || i >= len(items) {
+			return
+		}
+		choose(items[i])
+		closePicker()
+	}
+	title := canvas.NewText(name, pal.Text)
+	title.TextSize = 18
+	title.TextStyle = fyne.TextStyle{Bold: true}
+	x := widget.NewButtonWithIcon("", theme.CancelIcon(), closePicker)
+	x.Importance = widget.LowImportance
+	hdr := container.NewVBox(container.NewBorder(nil, nil, container.NewCenter(title), x), widget.NewSeparator())
+	card := surface(container.NewBorder(hdr, nil, nil, nil, list), pal.SurfaceAlt, pal.Border, fyne.Size{})
+
+	pickerPop = widget.NewModalPopUp(card, cnv)
+	pickerPop.Show()
+	pop := pickerPop
+	fitPicker := func() {
+		cs := cnv.Size()
+		w := min(cs.Width-48, 420)
+		n := list.Length()
+		gap := list.Theme().Size(theme.SizeNamePadding)
+		fullList := float32(n)*list.CreateItem().MinSize().Height + float32(max(0, n-1))*gap
+		whole := pop.MinSize().Height - list.MinSize().Height + fullList
+		h := min(sheetMostHeight(state, cnv)-2*sheetBottomMargin, whole)
+		h = clearOfHeader(h, cs.Height, headerClearance(state))
+		pop.Resize(fyne.NewSize(w, h))
+		coverHeaderUnlessClear(state, pop, whole)
+	}
+	fitPicker()
+	registerSheetRefit(state, pop, fitPicker)
+	for i, o := range choices() {
+		if o == current() {
+			list.ScrollTo(widget.ListItemID(i))
+			break
+		}
+	}
+	return pop
+}

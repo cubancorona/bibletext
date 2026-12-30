@@ -355,7 +355,7 @@ place a fix on one does not reach the others.
     Windows virtual machine on 15 October 2026 with 1.2.21, where it then
     ended without a sheet.
     The Mac's own share says it too, and hands its picker nothing,
-    `reading_macos.go:4132` (`if shareCardGone(path) {`), where it handed
+    `reading_macos.go:4487` (`if shareCardGone(path) {`), where it handed
     the picker the missing file's address; and on all six a card the
     preview cannot draw opens no preview and says it,
     `share_preview.go:60` (`sayShareFailed(state, shareFailedCard)`), on

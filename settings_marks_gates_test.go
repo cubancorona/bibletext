@@ -160,7 +160,7 @@ func gatesFirstObject[T fyne.CanvasObject](root fyne.CanvasObject, match func(T)
 //   - both dropdown triangles share one right edge within 0.5pt of Get a key's
 //     outward arrow right ink edge;
 //   - modelCaption sits below Reasoning effort as a direct VBox sibling at the
-//     same bottom-note spacing as READING's caption;
+//     native 7pt VBox gap, and READING carries only Text size (no Verse-of-the-day caption);
 //   - both API key inputs carry a 1pt pal.Border inputFrame and withCaret;
 //   - the modal picker sheet uses an 18pt bold title, header separator,
 //     SurfaceAlt fill, and trailing ConfirmIcon on the active row without
@@ -352,35 +352,28 @@ func TestSettingsPickerRowsGeometryAndAlignment(t *testing.T) {
 					}
 
 					// Verify modelCaption sits directly below modelRows as a VBox sibling
-					// at the exact same native VBox gap as READING's caption.
+					// at the native 7pt VBox gap, and READING carries no stray Verse-of-the-day caption.
 					modelCap := gatesFirstObject(assistantCard, func(r *widget.RichText) bool {
 						return strings.HasPrefix(segmentText(r.Segments), "Recommended keeps itself current")
 					})
-					readingCap := gatesFirstObject(sheet, func(r *widget.RichText) bool {
+					votdCap := gatesFirstObject(sheet, func(r *widget.RichText) bool {
 						return strings.HasPrefix(segmentText(r.Segments), "Verse of the day:")
 					})
 					textSizeLbl := gatesFirstObject(sheet, func(l *widget.Label) bool {
 						return l.Text == "Text size"
 					})
-					if modelCap == nil || readingCap == nil || textSizeLbl == nil {
-						t.Fatalf("%s: missing modelCaption (%v), readingCap (%v), or Text size label (%v)",
-							tc.name, modelCap != nil, readingCap != nil, textSizeLbl != nil)
+					if modelCap == nil || textSizeLbl == nil {
+						t.Fatalf("%s: missing modelCaption (%v) or Text size label (%v)",
+							tc.name, modelCap != nil, textSizeLbl != nil)
+					}
+					if votdCap != nil {
+						t.Errorf("%s: unexpected Verse-of-the-day caption in Settings", tc.name)
 					}
 					_, mry, _, mrh := gatesAbsRect(modelRows)
 					_, mcy, _, _ := gatesAbsRect(modelCap)
 					modelVBoxGap := mcy - (mry + mrh)
 					if math.Abs(float64(modelVBoxGap-7.0)) > 0.5 {
 						t.Errorf("%s: modelCaption VBox gap = %.2f, want 7.00", tc.name, modelVBoxGap)
-					}
-					// Compare visible bottom-note distance against READING's inline label->caption rhythm.
-					if sz.w >= 834 {
-						_, ty, _, thLbl := gatesAbsRect(textSizeLbl)
-						_, rcy, _, _ := gatesAbsRect(readingCap)
-						readingGap := rcy - (ty + thLbl)
-						if math.Abs(float64(modelVBoxGap-readingGap)) > 0.5 {
-							t.Errorf("%s: modelCaption gap %.2f differs from READING caption gap %.2f",
-								tc.name, modelVBoxGap, readingGap)
-						}
 					}
 
 					// Pixel cross-check on 2x software canvas for carbon-high.

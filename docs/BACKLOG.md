@@ -9048,9 +9048,10 @@ none is owed.
 - **Yesterday / tomorrow** — declined as a feed by another name; the reader
   who missed a day has the reading pane. Revisit only if the stance changes.
 - **A spoken label for the sparkle** — the toolkit has no accessibility layer,
-  so nothing Fyne-side can name the button for VoiceOver or TalkBack. The
-  Settings caption is the mitigation. If accessibility is ever taken on, do
-  the header as a whole, not this one control.
+  so nothing Fyne-side can name the button for VoiceOver or TalkBack (an
+  earlier caption under Settings → Reading was removed 14 Dec 2026 as out of
+  place under Text size). If accessibility is ever taken on, do the header as a
+  whole, not this one control.
 - **The sparkle in phone landscape** — landscape strips every header control
   but the chapter arrows (reading_fullscreen_row.go), so the card is
   unreachable there. A 22 pt newIconTapButton beside the arrows, plus the
@@ -11048,10 +11049,12 @@ fetch, and what its timer does are the app's own.
 
 Three questions are the owner's, recorded in docs/VERSION_STATES.md under
 "Open decisions": whether tapping the translation shown while a substitution
-is in force should accept it; whether a key the reader cleared on purpose
-should still be remembered as a substitution at every launch; and whether a
-launch that cannot open the remembered translation should prefer a
-translation whose canon holds the saved place.
+is in force should accept it (decided 10 December 2026: tapping the checked
+row accepts and persists it via `acceptCurrentVersion`, while closing the
+picker keeps the remembered choice); whether a key the reader cleared on purpose
+should still be remembered as a substitution at every launch (decided 15
+October 2026, below); and whether a launch that cannot open the remembered
+translation should prefer a translation whose canon holds the saved place.
 
 ## The tests tagged `!race` run only in CI's second pass, never under the detector
 

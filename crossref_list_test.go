@@ -1041,16 +1041,16 @@ func TestACrossReferencePreviewEndsOnAWord(t *testing.T) {
 	// 89 runes of words, then a space at rune 90: the old cut ended "… ".
 	long := strings.Repeat("word ", 18) + "andmore text follows here"
 	got := crossRefPreview(long)
-	if strings.HasSuffix(got, " …") || !strings.HasSuffix(got, "…") {
-		t.Errorf("preview %q must end with an ellipsis straight after a word", got)
+	if strings.HasSuffix(got, "  . . .") || strings.Contains(got, "…") || !strings.HasSuffix(got, " . . .") {
+		t.Errorf("preview %q must end with Bluebook spaced periods after a word", got)
 	}
 	// A cut that falls inside a word backs off to the word before it.
 	mid := strings.Repeat("abcdefghi ", 8) + "unbreakableword and the rest of the verse"
-	if got := crossRefPreview(mid); strings.Contains(got, "unbreak") || !strings.HasSuffix(got, "abcdefghi…") {
+	if got := crossRefPreview(mid); strings.Contains(got, "unbreak") || !strings.HasSuffix(got, "abcdefghi . . .") {
 		t.Errorf("preview %q must not end inside a word", got)
 	}
 	for _, s := range []string{long, mid} {
-		if n := len([]rune(crossRefPreview(s))); n > crossRefPreviewRunes+1 {
+		if n := len([]rune(crossRefPreview(s))); n > crossRefPreviewRunes+len(endOmissionEllipsis) {
 			t.Errorf("preview of %d runes is longer than the %d-rune cut", n, crossRefPreviewRunes)
 		}
 	}

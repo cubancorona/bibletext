@@ -22,6 +22,9 @@ func TestMacWidthReflowKeepsTheSameReadingCharacter(t *testing.T) {
 		"static NSUInteger btMacLocForVerse(NSTextStorage *ts, NSInteger verse) {",
 		"static NSInteger btMacVerseAtIndex(NSTextStorage *ts, NSUInteger ci, NSUInteger *outLoc) {",
 		"static void btMacTopOfView(NSInteger *verse, CGFloat *delta) {",
+		"static NSSize btMacUnmagnifiedContentSize(NSScrollView *sv) {",
+		"static void btMacSyncDocumentSize(NSScrollView *sv, NSTextView *tv) {",
+		"static CGFloat btMacClipScrollX(void) {",
 		"static void btMacPutTopOfView(NSInteger verse, CGFloat delta) {",
 		"static BOOL btMacApplyInsets(CGFloat w) {",
 		"static void btMacApplyFrame(double x, double y, double w, double h) {",
@@ -59,14 +62,15 @@ int main(void) { @autoreleasepool {
     gScroll.hasVerticalScroller=YES;
     gScroll.hasHorizontalScroller=NO;
     gScroll.autohidesScrollers=NO;
+    gScroll.allowsMagnification=YES;
     [parent addSubview:gScroll];
-    NSSize size=gScroll.contentSize;
+    NSSize size=btMacUnmagnifiedContentSize(gScroll);
     gTextView=[[NSTextView alloc] initWithFrame:NSMakeRect(0,0,size.width,size.height)];
     gTextView.minSize=NSZeroSize;
     gTextView.maxSize=NSMakeSize(CGFLOAT_MAX,CGFLOAT_MAX);
     gTextView.verticallyResizable=YES;
     gTextView.horizontallyResizable=NO;
-    gTextView.autoresizingMask=NSViewWidthSizable;
+    gTextView.autoresizingMask=NSViewNotSizable;
     gTextView.textContainer.containerSize=NSMakeSize(size.width,CGFLOAT_MAX);
     gTextView.textContainer.widthTracksTextView=YES;
     gTextView.textContainerInset=NSMakeSize(10,14);
@@ -103,6 +107,34 @@ int main(void) { @autoreleasepool {
         }
     }
     if(fabs(gScroll.contentView.bounds.origin.y-start)>.5) return 2;
+    // Repeat across the same width sequence while optically magnified at 2.0x:
+    // document width must continue tracking the unmagnified scroll frame, and
+    // the anchored character and horizontal pan must both survive.
+    btMacClearTextReflow();
+    [gScroll setMagnification:2.0 centeredAtPoint:NSMakePoint(200,start)];
+    btMacSyncDocumentSize(gScroll,gTextView);
+    [gScroll.contentView scrollToPoint:NSMakePoint(36,start)];
+    [gScroll reflectScrolledClipView:gScroll.contentView];
+    for(int i=0;i<7;i++) {
+        btMacApplyFrame(0,0,widths[i],300);
+        CGFloat wantW=btMacUnmagnifiedContentSize(gScroll).width;
+        if(fabs(gTextView.frame.size.width-wantW)>.5) {
+            fprintf(stderr,"2.0x width %.0f: textView width %.3f, want %.3f\n",widths[i],gTextView.frame.size.width,wantW);
+            return 3;
+        }
+        NSRect line=LineForCharacter(location);
+        CGFloat want=line.origin.y+fraction*line.size.height+gTextView.textContainerInset.height;
+        CGFloat got=gScroll.contentView.bounds.origin.y-gTextView.frame.origin.y;
+        if(fabs(got-want)>.5) {
+            fprintf(stderr,"2.0x width %.0f: scroll %.3f, want %.3f for character %lu\n",widths[i],got,want,(unsigned long)location);
+            return 4;
+        }
+        if(fabs(gScroll.contentView.bounds.origin.x-36)>.5) {
+            fprintf(stderr,"2.0x width %.0f: pan x %.3f, want 36\n",widths[i],gScroll.contentView.bounds.origin.x);
+            return 5;
+        }
+    }
+    if(fabs(gScroll.contentView.bounds.origin.y-start)>.5) return 6;
     return 0;
 } }
 `

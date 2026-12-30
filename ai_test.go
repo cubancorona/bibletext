@@ -963,7 +963,7 @@ func TestQuotedOneLineNeverDoublesTheOpeningMark(t *testing.T) {
 	// Truncation still applies, and the closing mark still lands last.
 	long := strings.Repeat("word ", 80)
 	got := quotedOneLine("“"+long, 40)
-	if !strings.HasPrefix(got, "“word") || !strings.HasSuffix(got, "…”") {
+	if !strings.HasPrefix(got, "“word") || !strings.HasSuffix(got, " . . .”") {
 		t.Errorf("truncated preview malformed: %q", got)
 	}
 	if strings.HasPrefix(got, "““") {

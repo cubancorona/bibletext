@@ -132,9 +132,9 @@ func mailtoFitBody(body string, fits func(string) bool) string {
 		}
 		kept := strings.TrimRight(string(r[:n]), " \t\n,;:—–-")
 		if kept == "" || kept == "“" {
-			return "…" + tail
+			return ". . ." + tail
 		}
-		return kept + "…" + closeQuote + tail
+		return kept + endOmissionEllipsis + closeQuote + tail
 	}
 	lo, hi := 0, len([]rune(head))
 	for lo < hi {

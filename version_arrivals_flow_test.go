@@ -534,8 +534,10 @@ func (e arrivalEvent) apply(t *testing.T, w *arrivalWorld, st *AppState, told *b
 		if e == arReaderPicksOther {
 			id = arrivalOtherVersion
 		}
-		// A load owns the spinner's modal, and the picker is behind it.
-		if st.versionLoading || st.CurrentVersion == id {
+		// A load owns the spinner's modal, and the picker is behind it. Tapping
+		// the translation already on screen is a no-op only when no remembered
+		// substitution stands to be spent by the choice.
+		if st.versionLoading || (st.CurrentVersion == id && st.preferredVersion == "") {
 			return false, ""
 		}
 		// The picker's row: switchVersionInteractive with the cause the row

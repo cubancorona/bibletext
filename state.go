@@ -319,8 +319,9 @@ type AppState struct {
 	// on every background/stop flush. Without it, one unlucky launch silently
 	// overwrites the reader's choice with the default and the licensed
 	// translation is forgotten for good rather than returning when they are next
-	// online. Spent by a landing whose load the reader started, or by the
-	// chosen translation itself landing; never by a load an arrival started
+	// online. Spent by a landing whose load the reader started, by the reader
+	// choosing the translation already on screen (acceptCurrentVersion), or by
+	// the chosen translation itself landing; never by a load an arrival started
 	// (D13, D19: the cause is an argument of the load, not a field). The
 	// launch carries it to the live state (adoptLaunch, D18).
 	preferredVersion string
@@ -331,7 +332,8 @@ type AppState struct {
 	// it is no record of a choice: nothing saves it and nothing tries the
 	// translation again, so the next save names what is on screen. It exists
 	// so the picker can say why the default is shown in its place
-	// (fullPendingNotice), and any landing spends it. A key entered in the
+	// (fullPendingNotice), and any landing or reader choice of the shown
+	// translation spends it. A key entered in the
 	// field again moves it back to preferredVersion, since the key was the
 	// only reason it was given up (takeBackKeyedTranslation). Decision 11 in
 	// docs/ROADMAP.md; the launch carries it to the live state (adoptLaunch,

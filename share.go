@@ -2419,6 +2419,35 @@ func nestInlineQuotes(s string) string {
 // four-dot form it is followed by a space and the sentence's final punctuation.
 const endOmissionEllipsis = " . . ."
 
+// isSpacedEllipsisDot reports whether a strings.Fields token is a single dot or
+// terminal mark belonging to a Bluebook spaced ellipsis (" . . .", " . . . .",
+// " . . . ?", " . . . !"), optionally followed by closing quotes or brackets.
+func isSpacedEllipsisDot(w string) bool {
+	core := strings.TrimRight(w, "’”\"')]")
+	return core == "." || core == "?" || core == "!"
+}
+
+// isLeadingSpacedEllipsis reports whether w is an accumulated leading ellipsis
+// (". . .", "“. . .", "‘. . .") that should stay glued to the word after it.
+func isLeadingSpacedEllipsis(w string) bool {
+	return strings.TrimLeft(w, "‘“\"'([") == ". . ."
+}
+
+// reglueSpacedEllipsis folds Bluebook spaced-period tokens produced by
+// strings.Fields back onto their adjacent word so a line wrap can never split
+// ". . ." or ". . . .”" across two lines.
+func reglueSpacedEllipsis(raw []string) []string {
+	var words []string
+	for _, w := range raw {
+		if len(words) > 0 && (isSpacedEllipsisDot(w) || isLeadingSpacedEllipsis(words[len(words)-1])) {
+			words[len(words)-1] += " " + w
+			continue
+		}
+		words = append(words, w)
+	}
+	return words
+}
+
 // addEndOmission marks an omission when the quoted text is cut off MID-SENTENCE — the
 // reader's selection ends before the original sentence does, so the rest of the
 // sentence is omitted. A share stands as its own sentence, so Rule 5.3(b)(iii)

@@ -50,7 +50,7 @@ func TestChapterPreviewNeverSplitsACharacter(t *testing.T) {
 		if !utf8.ValidString(got) {
 			t.Errorf("lead %d: the preview is not valid UTF-8", lead)
 		}
-		if !strings.HasSuffix(got, "…") || len(got) > 200+len("…") {
+		if !strings.HasSuffix(got, " . . .") || len(got) > 200+len(" . . .") {
 			t.Errorf("lead %d: the preview is %d bytes and not cut", lead, len(got))
 		}
 	}
@@ -123,7 +123,7 @@ func TestTheDescriptionIsCutWhereThePreviewIs(t *testing.T) {
 	}
 	page := psalmPage("nkjv", verses, nil)
 	og, desc := metaContent(t, page, `property="og:description"`), metaContent(t, page, `name="description"`)
-	if !strings.HasSuffix(og, "…") || !strings.Contains(og, "Lᴏʀᴅ") {
+	if !strings.HasSuffix(og, " . . .") || !strings.Contains(og, "Lᴏʀᴅ") {
 		t.Fatalf("the fixture preview was not cut or names nothing, so this test proves nothing: %q", og)
 	}
 	if want := strings.ReplaceAll(og, "Lᴏʀᴅ", "LORD"); desc != want {
